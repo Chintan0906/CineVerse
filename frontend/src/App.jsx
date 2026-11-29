@@ -59,8 +59,38 @@ function AppRoutes() {
     };
 
     document.addEventListener("pointermove", handlePointerMove, { passive: true });
+
+    // Auto-hide scrollbars when idle; reveal only while actively scrolling
+    let windowScrollTimer = 0;
+    const targetTimers = new WeakMap();
+    const handleScrollActivity = (e) => {
+      const root = document.documentElement;
+      root.classList.add("is-scrolling");
+      if (windowScrollTimer) clearTimeout(windowScrollTimer);
+      windowScrollTimer = window.setTimeout(() => {
+        root.classList.remove("is-scrolling");
+      }, 900);
+
+      const target = e.target;
+      if (target instanceof HTMLElement && target !== root && target !== document.body) {
+        target.classList.add("is-scrolling");
+        const prev = targetTimers.get(target);
+        if (prev) clearTimeout(prev);
+        targetTimers.set(
+          target,
+          window.setTimeout(() => {
+            target.classList.remove("is-scrolling");
+          }, 900)
+        );
+      }
+    };
+
+    window.addEventListener("scroll", handleScrollActivity, { passive: true, capture: true });
+
     return () => {
       document.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("scroll", handleScrollActivity, { capture: true });
+      if (windowScrollTimer) clearTimeout(windowScrollTimer);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, []);

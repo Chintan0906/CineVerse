@@ -7221,3 +7221,43 @@ button:not(.indicator):not(.movie-card-trigger):not(:disabled):active,
     color: rgba(255, 255, 255, 0.92) !important;
   }
 }
+
+/* =====================================================================
+   AUTO-HIDING SCROLLBARS (APPEAR ONLY WHILE SCROLLING)
+   ===================================================================== */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 9999px;
+  transition: background 0.25s ease;
+}
+
+html.is-scrolling,
+.is-scrolling {
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent !important;
+}
+
+html.is-scrolling::-webkit-scrollbar-thumb,
+.is-scrolling::-webkit-scrollbar-thumb,
+*::-webkit-scrollbar-thumb:active {
+  background: rgba(255, 255, 255, 0.28) !important;
+}
+
+html.is-scrolling::-webkit-scrollbar-thumb:hover,
+.is-scrolling::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.45) !important;
+}
