@@ -932,8 +932,8 @@ function getCleanMovieSynopsis(movie, genres = []) {
     }
   }
 
-  // Loading state (Prime / Netflix cinematic boot animation - only on cold session boot and NEVER when streaming)
-  const isColdBoot = !hasBooted && !isStreamingQuery;
+  // Loading state (only on true cold boot with no cached movies and NEVER when streaming)
+  const isColdBoot = !hasBooted && !isStreamingQuery && (!Array.isArray(movies) || movies.length === 0);
 
   if (loading && isColdBoot) {
     return (

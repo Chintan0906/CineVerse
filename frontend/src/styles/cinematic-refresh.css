@@ -1500,8 +1500,8 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
   }
 
   .framex-nav-tab span {
-    font-size: 10px !important;
-    font-weight: 500 !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
     letter-spacing: -0.2px !important;
     margin-top: 2px !important;
     transition: color 0.2s ease !important;
@@ -1725,12 +1725,12 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
   .movie-badge {
     background: rgba(0, 0, 0, 0.85) !important;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
-    font-size: 9px !important;
+    font-size: 11px !important;
     font-weight: 700 !important;
     border: 1px solid rgba(255, 255, 255, 0.12) !important;
     border-radius: 4px !important;
-    letter-spacing: 0.5px !important;
-    backdrop-filter: blur(8px) !important;
+    letter-spacing: 0.4px !important;
+    backdrop-filter: none !important;
   }
 
   /* Mobile App Search & Genre Results Grid */
@@ -2176,7 +2176,7 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
   }
 
   .details-actions-secondary button span {
-    font-size: 10px !important;
+    font-size: 11px !important;
   }
 }
 
@@ -2954,11 +2954,11 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
   position: absolute;
   top: 6px;
   left: 8px;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(186, 255, 236, 0.65);
+  color: rgba(210, 255, 242, 0.92);
 }
 
 /* Modal Subtitle Uploader & Controls */
@@ -3291,11 +3291,11 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
     gap: 6px;
   }
   .cine-shield-brand-text {
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 0.8px;
   }
   .cine-shield-pill-badge {
-    font-size: 8.5px;
+    font-size: 10px;
     padding: 1px 5px;
   }
 }
@@ -7170,4 +7170,54 @@ button:not(.indicator):not(.movie-card-trigger):not(:disabled):active,
   width: 100% !important;
   min-width: 0 !important;
   max-width: 100% !important;
+}
+
+/* =====================================================================
+   APPLE HIG ACCESSIBILITY: REDUCE TRANSPARENCY & INCREASE CONTRAST
+   ===================================================================== */
+
+@media (prefers-reduced-transparency: reduce) {
+  .navbar,
+  .navbar.scrolled,
+  .cine-server-sidebox,
+  .cine-sub-modal,
+  .hero-nav-arrow,
+  .lights-toggle-btn,
+  .search-glass-hero,
+  .search-input-shell,
+  .cine-upnext-countdown,
+  .actor-card,
+  .episode-card,
+  .glass-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: #0c1016 !important;
+    border-color: rgba(255, 255, 255, 0.22) !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .navbar,
+  .cine-server-sidebox,
+  .cine-sub-modal,
+  .hero-nav-arrow,
+  .lights-toggle-btn,
+  .search-glass-hero,
+  .search-glass-panel,
+  .search-input-shell,
+  .actor-card,
+  .episode-card,
+  .glass-card,
+  .movie-card {
+    background: #07090d !important;
+    border-color: rgba(255, 255, 255, 0.45) !important;
+  }
+
+  .movie-card-meta,
+  .episode-overview,
+  .actor-bio-text.muted,
+  .search-results-badge,
+  .search-hero-subheading {
+    color: rgba(255, 255, 255, 0.92) !important;
+  }
 }
