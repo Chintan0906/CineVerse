@@ -217,6 +217,28 @@ const STREAM_SERVERS = [
         : `https://www.2embed.cc/embed/${tmdbId}`;
     },
   },
+  {
+    id: "vidcore",
+    name: "Server 9",
+    quality: "1080p / 4K HD",
+    speed: "VidCore Multi-Source",
+    badge: "Clean UI",
+    getUrl: (tmdbId, isTv, season, episode, currentTime) => {
+      const params = new URLSearchParams({
+        autoplay: "true",
+        theme: "ffffff",
+        color: "ffffff",
+        showRelated: "false",
+        lang: "en",
+      });
+      if (currentTime && Number(currentTime) >= 15) {
+        params.set("startAt", String(Math.floor(Number(currentTime))));
+      }
+      return isTv
+        ? `https://vidcore.org/embed/tv/${tmdbId}/${season || 1}/${episode || 1}?${params.toString()}`
+        : `https://vidcore.org/embed/movie/${tmdbId}?${params.toString()}`;
+    },
+  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
@@ -931,6 +953,24 @@ function CineStreamPlayer({
             if (onEpisodeChange) onEpisodeChange(nextEp);
           }
         } else if (type === "vidrift:ended") {
+          setSubPlaying(false);
+          if (nextUpTargetRef.current) {
+            setAutoNextCountdown(8);
+          }
+        }
+      }
+
+      // 5. VidCore (vidcore.org) postMessage API
+      if (
+        event.origin === "https://vidcore.org" ||
+        (typeof event.data?.type === "string" && event.data.type.startsWith("vidcore:"))
+      ) {
+        const vidcoreType = event.data?.type || event.data?.event;
+        if (vidcoreType === "vidcore:play") {
+          setSubPlaying(true);
+        } else if (vidcoreType === "vidcore:pause") {
+          setSubPlaying(false);
+        } else if (vidcoreType === "vidcore:ended") {
           setSubPlaying(false);
           if (nextUpTargetRef.current) {
             setAutoNextCountdown(8);
