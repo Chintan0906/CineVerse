@@ -30,6 +30,7 @@ function MovieCard({
     if (prefetchTimerRef.current) clearTimeout(prefetchTimerRef.current);
     prefetchTimerRef.current = setTimeout(() => {
       prefetchMediaDetails(movie);
+      import("../../pages/MovieDetails").catch(() => {});
     }, 65);
   };
 

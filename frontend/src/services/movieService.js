@@ -243,7 +243,7 @@ function normalizeTMDBMovie(item, isTvOverride = false) {
     : "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&q=80";
 
   const backdrop = item.backdrop_path
-    ? `${TMDB_IMAGE_BASE}/original${item.backdrop_path}`
+    ? `${TMDB_IMAGE_BASE}/w1280${item.backdrop_path}`
     : poster;
 
   const idStr = String(item.id || "");
