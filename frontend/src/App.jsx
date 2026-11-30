@@ -16,6 +16,7 @@ const ReelsPage = lazy(() => import("./pages/ReelsPage"));
 const MovieReelsPage = lazy(() => import("./pages/MovieReelsPage"));
 const AnimePage = lazy(() => import("./pages/AnimePage"));
 const ActorPage = lazy(() => import("./pages/ActorPage"));
+const ActorsFeedPage = lazy(() => import("./pages/ActorsFeedPage"));
 
 function AppRoutes() {
   const location = useLocation();
@@ -78,6 +79,7 @@ function AppRoutes() {
               <Route path="/movie-reels" element={<MovieReelsPage />} />
               <Route path="/anime" element={<AnimePage />} />
               <Route path="/actor/:id" element={<ActorPage />} />
+              <Route path="/following" element={<ActorsFeedPage />} />
               <Route path="/login" element={<AuthPage mode="login" />} />
               <Route path="/register" element={<AuthPage mode="register" />} />
 

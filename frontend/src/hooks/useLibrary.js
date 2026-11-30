@@ -51,9 +51,10 @@ function readLibrary() {
     return {
       watchlist: Array.isArray(saved.watchlist) ? saved.watchlist : [],
       history: cleanHistory,
+      followedActors: Array.isArray(saved.followedActors) ? saved.followedActors : [],
     };
   } catch {
-    return { watchlist: [], history: [] };
+    return { watchlist: [], history: [], followedActors: [] };
   }
 }
 
@@ -231,10 +232,35 @@ export function useLibrary() {
     update((current) => ({ ...current, history: [] }));
   }, [update]);
 
+  const toggleFollowActor = useCallback((actor) => {
+    const id = String(actor?.id || "").trim();
+    if (!id) return;
+
+    update((current) => {
+      const list = Array.isArray(current.followedActors) ? current.followedActors : [];
+      const exists = list.some((a) => String(a.id) === id);
+      const snapshot = {
+        id,
+        name: actor.name || "Actor",
+        profile: actor.profile || "",
+        department: actor.knownForDepartment || actor.department || "Acting",
+        followedAt: Date.now(),
+      };
+      return {
+        ...current,
+        followedActors: exists
+          ? list.filter((a) => String(a.id) !== id)
+          : [snapshot, ...list],
+      };
+    });
+  }, [update]);
+
   return {
     watchlist: library.watchlist,
     history: library.history,
+    followedActors: library.followedActors || [],
     toggleWatchlist,
+    toggleFollowActor,
     recordPlay,
     saveProgress,
     clearHistory,

@@ -15,6 +15,7 @@ import {
   Clapperboard,
   Film,
   Tv,
+  Heart,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import "./Navbar.css";
@@ -25,13 +26,20 @@ function Navbar({ onSearch, onWatchlist, onHistory, onHome, onDiscover, onTrendi
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeLink, setActiveLink] = useState(() =>
-    location.pathname === "/anime" ? "Anime" : "Home"
+    location.pathname === "/anime"
+      ? "Anime"
+      : location.pathname === "/following"
+      ? "Actors"
+      : "Home"
   );
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
     if (location.pathname === "/anime") setActiveLink("Anime");
-    else if (location.pathname === "/") setActiveLink((prev) => (prev === "Anime" ? "Home" : prev));
+    else if (location.pathname === "/following") setActiveLink("Actors");
+    else if (location.pathname === "/") {
+      setActiveLink((prev) => (prev === "Anime" || prev === "Actors" ? "Home" : prev));
+    }
   }, [location.pathname]);
 
   useEffect(() => {
@@ -79,6 +87,11 @@ function Navbar({ onSearch, onWatchlist, onHistory, onHome, onDiscover, onTrendi
       href: "/anime",
       icon: Tv,
     },
+    {
+      name: "Actors",
+      href: "/following",
+      icon: Heart,
+    },
   ];
 
   function handleNavigation(name, href) {
@@ -87,6 +100,11 @@ function Navbar({ onSearch, onWatchlist, onHistory, onHome, onDiscover, onTrendi
 
     if (name === "Anime") {
       navigate("/anime");
+      return;
+    }
+
+    if (name === "Actors") {
+      navigate("/following");
       return;
     }
 
@@ -268,6 +286,16 @@ function Navbar({ onSearch, onWatchlist, onHistory, onHome, onDiscover, onTrendi
         >
           <Film size={18} strokeWidth={activeLink === "Movie Reels" ? 2.4 : 1.8} />
           <span>Movie Reels</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleNavigation("Actors", "/following")}
+          className={`framex-nav-tab ${activeLink === "Actors" ? "active" : ""}`}
+          aria-label="Actors You Like"
+        >
+          <Heart size={18} strokeWidth={activeLink === "Actors" ? 2.4 : 1.8} />
+          <span>Actors</span>
         </button>
 
         <button
