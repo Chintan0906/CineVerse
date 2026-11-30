@@ -1255,55 +1255,24 @@ function MovieDetails() {
             )}
 
             {/* OVAL ACTION BUTTONS */}
-            {(() => {
-              const savedSeasonNum = Number(savedHistory?.season || 1);
-              const savedEpNum = Number(savedHistory?.episode || 1);
-              const isSavedEpisodeFinished = Boolean(
-                isTvShow &&
-                  savedHistory &&
-                  (savedHistory.completed || Number(savedHistory.progressPercent) >= 90) &&
-                  Number(selectedSeason) === savedSeasonNum &&
-                  Number(selectedEpisode) === savedEpNum
-              );
-              let smartNextTarget = null;
-              if (isSavedEpisodeFinished) {
-                const hasNextEpInSeason = episodes.some(
-                  (ep) => Number(ep.episodeNumber ?? ep.episode_number) === savedEpNum + 1
-                );
-                if (hasNextEpInSeason) {
-                  smartNextTarget = { season: savedSeasonNum, episode: savedEpNum + 1 };
-                } else if (
-                  availableSeasons.some((s) => Number(s.season_number) === savedSeasonNum + 1)
-                ) {
-                  smartNextTarget = { season: savedSeasonNum + 1, episode: 1 };
-                }
-              }
-
-              return (
-                <div className="details-actions">
-                  <button
-                    className="btn-primary details-btn-watch"
-                    onClick={() =>
-                      smartNextTarget
-                        ? handleStartPlay(smartNextTarget.season, smartNextTarget.episode, true)
-                        : handleStartPlay()
-                    }
-                  >
-                    <Play size={16} fill="currentColor" />
-                    <span>
-                      {smartNextTarget
-                        ? `Play Next: S${smartNextTarget.season}:E${smartNextTarget.episode}`
-                        : savedHistory && !savedHistory.completed
-                        ? isTvShow
-                          ? selectedSeason === Number(savedHistory.season) && selectedEpisode === Number(savedHistory.episode)
-                            ? `Continue Watching (S${selectedSeason}:E${selectedEpisode})`
-                            : `Play S${selectedSeason}:E${selectedEpisode}`
-                          : "Continue Watching"
-                        : isTvShow
-                        ? `Watch S${selectedSeason}:E${selectedEpisode}`
-                        : "Watch Now"}
-                    </span>
-                  </button>
+            <div className="details-actions">
+              <button
+                className="btn-primary details-btn-watch"
+                onClick={() => handleStartPlay()}
+              >
+                <Play size={16} fill="currentColor" />
+                <span>
+                  {savedHistory && !savedHistory.completed
+                    ? isTvShow
+                      ? selectedSeason === Number(savedHistory.season) && selectedEpisode === Number(savedHistory.episode)
+                        ? `Continue Watching (S${selectedSeason}:E${selectedEpisode})`
+                        : `Play S${selectedSeason}:E${selectedEpisode}`
+                      : "Continue Watching"
+                    : isTvShow
+                    ? `Watch S${selectedSeason}:E${selectedEpisode}`
+                    : "Watch Now"}
+                </span>
+              </button>
 
               <div className="details-actions-secondary">
                 {savedHistory && !savedHistory.completed && Number(savedHistory.progressPercent) > 0 && (
@@ -1349,8 +1318,6 @@ function MovieDetails() {
                 )}
               </div>
             </div>
-              );
-            })()}
 
             {savedHistory?.progressPercent > 0 && !savedHistory.completed && (
               <div className="details-resume-progress">
