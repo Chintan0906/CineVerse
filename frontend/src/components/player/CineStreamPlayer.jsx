@@ -217,6 +217,68 @@ const STREAM_SERVERS = [
         : `https://www.2embed.cc/embed/${tmdbId}`;
     },
   },
+  {
+    id: "vixsrc",
+    name: "Server 9",
+    quality: "1080p / 4K HD",
+    speed: "VixSrc Direct",
+    badge: "Clean HD",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vixsrc.to/tv/${tmdbId}/${season || 1}/${episode || 1}?lang=en`
+        : `https://vixsrc.to/movie/${tmdbId}?lang=en`;
+    },
+  },
+  {
+    id: "vidlink",
+    name: "Server 10",
+    quality: "1080p / 4K Ultra",
+    speed: "VidLink Pro",
+    badge: "Ultra Clean",
+    getUrl: (tmdbId, isTv, season, episode, currentTime) => {
+      const startParam = currentTime && Number(currentTime) >= 15 ? `&startAt=${Math.floor(Number(currentTime))}` : "";
+      return isTv
+        ? `https://vidlink.pro/tv/${tmdbId}/${season || 1}/${episode || 1}?primaryColor=ffffff&secondaryColor=a1a1aa&autoplay=true${startParam}`
+        : `https://vidlink.pro/movie/${tmdbId}?primaryColor=ffffff&secondaryColor=a1a1aa&autoplay=true${startParam}`;
+    },
+  },
+  {
+    id: "vidking",
+    name: "Server 11",
+    quality: "1080p / 4K Stream",
+    speed: "VidKing CDN",
+    badge: "Multi-Audio",
+    getUrl: (tmdbId, isTv, season, episode, currentTime) => {
+      const startParam = currentTime && Number(currentTime) >= 15 ? `&progress=${Math.floor(Number(currentTime))}` : "";
+      return isTv
+        ? `https://www.vidking.net/embed/tv/${tmdbId}/${season || 1}/${episode || 1}?color=ffffff&autoPlay=true&nextEpisode=true${startParam}`
+        : `https://www.vidking.net/embed/movie/${tmdbId}?color=ffffff&autoPlay=true${startParam}`;
+    },
+  },
+  {
+    id: "ythd",
+    name: "Server 12",
+    quality: "1080p / 4K Max",
+    speed: "YTHD Edge",
+    badge: "Max Feed",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://ythd.org/embed/${tmdbId}/${season || 1}-${episode || 1}`
+        : `https://ythd.org/embed/${tmdbId}`;
+    },
+  },
+  {
+    id: "vidrock",
+    name: "Server 13",
+    quality: "1080p Ultra HD",
+    speed: "VidRock Mirror",
+    badge: "Fast Mirror",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vidrock.net/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://vidrock.net/embed/movie/${tmdbId}`;
+    },
+  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
