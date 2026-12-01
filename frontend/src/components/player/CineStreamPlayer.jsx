@@ -218,15 +218,15 @@ const STREAM_SERVERS = [
     },
   },
   {
-    id: "vixsrc",
+    id: "rivestream",
     name: "Server 9",
     quality: "1080p / 4K HD",
-    speed: "VixSrc Direct",
+    speed: "RiveStream Edge",
     badge: "Clean HD",
     getUrl: (tmdbId, isTv, season, episode) => {
       return isTv
-        ? `https://vixsrc.to/tv/${tmdbId}/${season || 1}/${episode || 1}?lang=en`
-        : `https://vixsrc.to/movie/${tmdbId}?lang=en`;
+        ? `https://www.rivestream.app/embed?type=tv&id=${tmdbId}&season=${season || 1}&episode=${episode || 1}`
+        : `https://www.rivestream.app/embed?type=movie&id=${tmdbId}`;
     },
   },
   {
