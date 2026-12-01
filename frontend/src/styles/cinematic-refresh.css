@@ -7356,3 +7356,50 @@ button:not(.indicator):not(.movie-card-trigger):not(:disabled):active,
   gap: 10px;
   margin-top: 6px;
 }
+
+/* Server Sidebox 10-per-page Pagination */
+.cine-sidebox-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.cine-sidebox-page-info {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.cine-sidebox-pager-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cine-sidebox-page-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 11px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.16s ease;
+}
+
+.cine-sidebox-page-btn.primary {
+  background: #ffffff;
+  color: #070a0d;
+  border-color: #ffffff;
+}
+
+.cine-sidebox-page-btn:hover {
+  transform: translateY(-1px);
+  opacity: 0.92;
+}

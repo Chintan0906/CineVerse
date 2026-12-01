@@ -350,6 +350,18 @@ const STREAM_SERVERS = [
         : `https://play.xpass.top/e/movie/${tmdbId}`;
     },
   },
+  {
+    id: "peachify",
+    name: "Server 20",
+    quality: "1080p / 4K HD",
+    speed: "Peachify CDN",
+    badge: "Cloud Mirror",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://peachify.top/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://peachify.top/embed/movie/${tmdbId}`;
+    },
+  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
@@ -559,6 +571,10 @@ function CineStreamPlayer({
   const [serverStartTime, setServerStartTime] = useState(() =>
     media?.resumePlayback ? Number(media?.currentTime || 0) : 0
   );
+  const [serverPage, setServerPage] = useState(() => {
+    const idx = STREAM_SERVERS.findIndex((s) => s.id === activeServer.id);
+    return idx >= 0 ? Math.floor(idx / 10) : 0;
+  });
   const liveTimeRef = useRef(media?.resumePlayback ? Number(media?.currentTime || 0) : 0);
 
   // Lock background document scroll while player overlay is open so only 1 scrollbar exists
@@ -1376,9 +1392,10 @@ function CineStreamPlayer({
           </div>
 
           <div className="cine-sidebox-list" role="tablist">
-            {STREAM_SERVERS.map((server, index) => {
+            {STREAM_SERVERS.slice(serverPage * 10, (serverPage + 1) * 10).map((server, index) => {
+              const globalIndex = serverPage * 10 + index;
               const isActive = server.id === activeServer.id;
-              const serverNum = String(index + 1).padStart(2, "0");
+              const serverNum = String(globalIndex + 1).padStart(2, "0");
               return (
                 <div
                   key={server.id}
@@ -1398,7 +1415,7 @@ function CineStreamPlayer({
                     <div className="cine-server-card-left">
                       <span className="cine-server-num">{serverNum}</span>
                       <div className="cine-server-card-info">
-                        <span className="cine-server-name">Server {index + 1}</span>
+                        <span className="cine-server-name">Server {globalIndex + 1}</span>
                         <span className="cine-server-quality">{server.quality}</span>
                       </div>
                     </div>
@@ -1453,9 +1470,35 @@ function CineStreamPlayer({
           </div>
 
           <div className="cine-sidebox-footer">
-            <span className="cine-sidebox-hint">
-              Experiencing buffer? Click any server to switch
-            </span>
+            <div className="cine-sidebox-pager">
+              <span className="cine-sidebox-page-info">
+                Servers {serverPage * 10 + 1}–{Math.min((serverPage + 1) * 10, STREAM_SERVERS.length)} of {STREAM_SERVERS.length}
+              </span>
+              <div className="cine-sidebox-pager-btns">
+                {serverPage > 0 && (
+                  <button
+                    type="button"
+                    className="cine-sidebox-page-btn"
+                    onClick={() => setServerPage((p) => Math.max(0, p - 1))}
+                    aria-label="Previous 10 servers"
+                  >
+                    <ChevronLeft size={14} />
+                    <span>Prev 10</span>
+                  </button>
+                )}
+                {(serverPage + 1) * 10 < STREAM_SERVERS.length && (
+                  <button
+                    type="button"
+                    className="cine-sidebox-page-btn primary"
+                    onClick={() => setServerPage((p) => p + 1)}
+                    aria-label="Next 10 servers"
+                  >
+                    <span>Next 10</span>
+                    <ChevronRight size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </aside>
       </div>
