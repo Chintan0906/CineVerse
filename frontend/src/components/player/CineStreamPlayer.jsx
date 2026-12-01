@@ -94,14 +94,26 @@ function formatSeconds(sec) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-// High-performance streaming servers (Numbered Server 1 through 8)
+// High-performance streaming servers (Numbered Server 1 through 13)
 const STREAM_SERVERS = [
   {
-    id: "vidrift",
+    id: "movies111",
     name: "Server 1",
+    quality: "1080p / 4K Stream",
+    speed: "111Movies CDN",
+    badge: "Recommended",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://111movies.net/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://111movies.net/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "vidrift",
+    name: "Server 2",
     quality: "1080p / 4K UHD",
     speed: "Ultra CDN + Direct Download",
-    badge: "Recommended",
+    badge: "Multi-Source",
     getUrl: (tmdbId, isTv, season, episode, currentTime, media, anilistId) => {
       const params = new URLSearchParams({
         brand: "CineVerse",
@@ -133,7 +145,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "eclipse",
-    name: "Server 2",
+    name: "Server 3",
     quality: "1080p Full HD",
     speed: "Ultra Fast CDN",
     badge: "Fast Mirror",
@@ -146,7 +158,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "animeembed",
-    name: "Server 3",
+    name: "Server 4",
     quality: "1080p Anime / Auto-Skip",
     speed: "Zero-Ad Feed",
     badge: "Anime Mirror",
@@ -157,7 +169,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "quantum",
-    name: "Server 4",
+    name: "Server 5",
     quality: "1080p Ultra HD / Auto-Skip",
     speed: "VIP Mirror",
     badge: "VIP Stream",
@@ -170,7 +182,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "framex",
-    name: "Server 5",
+    name: "Server 6",
     quality: "1080p / 4K Ultra HD",
     speed: "Multi-CDN HLS",
     badge: "Multi-CDN",
@@ -183,7 +195,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "ronin",
-    name: "Server 6",
+    name: "Server 7",
     quality: "1080p Anime / Sub & Dub",
     speed: "High-Speed",
     badge: "HD Mirror",
@@ -195,7 +207,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "pulse",
-    name: "Server 7",
+    name: "Server 8",
     quality: "1080p Mirror",
     speed: "Buffer-Free",
     badge: "Cloud Feed",
@@ -207,7 +219,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "legacy",
-    name: "Server 8",
+    name: "Server 9",
     quality: "1080p Classic",
     speed: "Multi-Mirror Network",
     badge: "Deep Catalog",
@@ -219,7 +231,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidnest",
-    name: "Server 9",
+    name: "Server 10",
     quality: "1080p / 4K HD",
     speed: "VidNest Stream",
     badge: "Clean HD",
@@ -231,7 +243,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidlink",
-    name: "Server 10",
+    name: "Server 11",
     quality: "1080p / 4K Ultra",
     speed: "VidLink Pro",
     badge: "Ultra Clean",
@@ -240,18 +252,6 @@ const STREAM_SERVERS = [
       return isTv
         ? `https://vidlink.pro/tv/${tmdbId}/${season || 1}/${episode || 1}?primaryColor=ffffff&secondaryColor=a1a1aa&autoplay=true${startParam}`
         : `https://vidlink.pro/movie/${tmdbId}?primaryColor=ffffff&secondaryColor=a1a1aa&autoplay=true${startParam}`;
-    },
-  },
-  {
-    id: "movies111",
-    name: "Server 11",
-    quality: "1080p / 4K Stream",
-    speed: "111Movies CDN",
-    badge: "Multi-Source",
-    getUrl: (tmdbId, isTv, season, episode) => {
-      return isTv
-        ? `https://111movies.net/tv/${tmdbId}/${season || 1}/${episode || 1}`
-        : `https://111movies.net/movie/${tmdbId}`;
     },
   },
   {
