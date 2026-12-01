@@ -278,6 +278,78 @@ const STREAM_SERVERS = [
         : `https://vidrock.net/embed/movie/${tmdbId}`;
     },
   },
+  {
+    id: "cinemaos",
+    name: "Server 14",
+    quality: "1080p / 4K HD",
+    speed: "CinemaOS Player",
+    badge: "Multi-Source",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://cinemaos.tech/player/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://cinemaos.tech/player/${tmdbId}`;
+    },
+  },
+  {
+    id: "nxsha",
+    name: "Server 15",
+    quality: "1080p Multi-Lang",
+    speed: "Nxsha Global CDN",
+    badge: "Multi-Lang",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://nxsha.space/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://nxsha.space/embed/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "vaplayer",
+    name: "Server 16",
+    quality: "1080p Full HD",
+    speed: "VAPlayer Stream",
+    badge: "HD Feed",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vaplayer.ru/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://vaplayer.ru/embed/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "vidspark",
+    name: "Server 17",
+    quality: "1080p / 4K",
+    speed: "VidSpark Pro",
+    badge: "Fast CDN",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vidnest.pro/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://vidnest.pro/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "vidcore_net",
+    name: "Server 18",
+    quality: "1080p / 4K",
+    speed: "VidCore Net",
+    badge: "Clean UI",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vidcore.net/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://vidcore.net/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "xpass",
+    name: "Server 19",
+    quality: "1080p Mirror",
+    speed: "Xpass Edge",
+    badge: "Backup Feed",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://play.xpass.top/e/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://play.xpass.top/e/movie/${tmdbId}`;
+    },
+  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
