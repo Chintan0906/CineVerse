@@ -218,15 +218,15 @@ const STREAM_SERVERS = [
     },
   },
   {
-    id: "rivestream",
+    id: "vidnest",
     name: "Server 9",
     quality: "1080p / 4K HD",
-    speed: "RiveStream Edge",
+    speed: "VidNest Stream",
     badge: "Clean HD",
     getUrl: (tmdbId, isTv, season, episode) => {
       return isTv
-        ? `https://www.rivestream.app/embed?type=tv&id=${tmdbId}&season=${season || 1}&episode=${episode || 1}`
-        : `https://www.rivestream.app/embed?type=movie&id=${tmdbId}`;
+        ? `https://vidnest.fun/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://vidnest.fun/movie/${tmdbId}`;
     },
   },
   {
@@ -243,16 +243,15 @@ const STREAM_SERVERS = [
     },
   },
   {
-    id: "vidking",
+    id: "movies111",
     name: "Server 11",
     quality: "1080p / 4K Stream",
-    speed: "VidKing CDN",
-    badge: "Multi-Audio",
-    getUrl: (tmdbId, isTv, season, episode, currentTime) => {
-      const startParam = currentTime && Number(currentTime) >= 15 ? `&progress=${Math.floor(Number(currentTime))}` : "";
+    speed: "111Movies CDN",
+    badge: "Multi-Source",
+    getUrl: (tmdbId, isTv, season, episode) => {
       return isTv
-        ? `https://www.vidking.net/embed/tv/${tmdbId}/${season || 1}/${episode || 1}?color=ffffff&autoPlay=true&nextEpisode=true${startParam}`
-        : `https://www.vidking.net/embed/movie/${tmdbId}?color=ffffff&autoPlay=true${startParam}`;
+        ? `https://111movies.net/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://111movies.net/movie/${tmdbId}`;
     },
   },
   {
