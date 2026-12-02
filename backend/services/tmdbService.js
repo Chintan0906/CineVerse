@@ -4,6 +4,50 @@ const BASE_URL = "https://api.tmdb.org/3";
 const FALLBACK_BASE_URL = "https://api.themoviedb.org/3";
 const IMAGE_BASE_URL = "https://image.tmdb.org/t/p";
 
+function pickBestEnglishTrailer(videos = []) {
+  if (!Array.isArray(videos) || videos.length === 0) return null;
+
+  const yt = videos.filter((v) => v && v.site === "YouTube" && v.key);
+  if (yt.length === 0) return null;
+
+  const isTrailerOrTeaser = (v) => v.type === "Trailer" || v.type === "Teaser";
+  const candidates = yt.filter(isTrailerOrTeaser);
+  const pool = candidates.length > 0 ? candidates : yt;
+
+  // Strictly prefer English-language videos when any exist
+  const englishPool = pool.filter((v) => v.iso_639_1 === "en");
+  const finalPool = englishPool.length > 0 ? englishPool : pool;
+
+  const score = (v) => {
+    let s = 0;
+    if (v.iso_639_1 === "en") s += 1000;
+    else if (!v.iso_639_1) s += 100;
+    if (v.iso_3166_1 === "US") s += 40;
+    else if (v.iso_3166_1 === "GB") s += 30;
+    if (v.type === "Trailer") s += 500;
+    else if (v.type === "Teaser") s += 200;
+    if (v.official === true) s += 120;
+    const name = String(v.name || "");
+    if (/\bofficial\s*(final\s*)?trailer\b/i.test(name)) s += 80;
+    else if (/\btrailer\b/i.test(name)) s += 40;
+    if (/\b(tv spot|spot|promo|featurette|behind the scenes|clip|dub|hindi|chinese|cantonese|mandarin)\b/i.test(name)) {
+      s -= 300;
+    }
+    if (Number(v.size) >= 1080) s += 15;
+    return s;
+  };
+
+  const sorted = [...finalPool].sort((a, b) => {
+    const diff = score(b) - score(a);
+    if (diff !== 0) return diff;
+    return String(b.published_at || "").localeCompare(String(a.published_at || ""));
+  });
+
+  const best = sorted[0];
+  if (!best || (best.type !== "Trailer" && best.type !== "Teaser")) return null;
+  return best;
+}
+
 // Verified TMDB synopses for popular franchise titles where raw list API returns empty/truncated overviews
 const KNOWN_MOVIE_SYNOPSES = {
   // Dune: Part Three
@@ -368,7 +412,7 @@ async function getTVShowDetails(id) {
   try {
     const details = await tmdbRequest(`/tv/${id}`, {
       append_to_response: "credits,videos,similar",
-      include_video_language: "en,hi,ja,ko,es,fr,null",
+      include_video_language: "en,null",
     });
 
     const normalized = normalizeMovie(details, { media_type: "tv" });
@@ -383,14 +427,8 @@ async function getTVShowDetails(id) {
         : "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80",
     }));
 
-    // Find official trailer
-    const trailerVideo = (details.videos?.results || []).find(
-      (v) =>
-        v.site === "YouTube" &&
-        (v.type === "Trailer" || v.type === "Teaser")
-    ) || (details.videos?.results || []).find(
-      (v) => v.site === "YouTube"
-    ) || details.videos?.results?.[0];
+    // Find official English trailer from TMDB
+    const trailerVideo = pickBestEnglishTrailer(details.videos?.results);
 
     const trailerUrl = trailerVideo
       ? `https://www.youtube.com/embed/${trailerVideo.key}?autoplay=1&mute=0`
@@ -591,7 +629,7 @@ async function getMovieDetails(id) {
   try {
     const details = await tmdbRequest(`/movie/${id}`, {
       append_to_response: "credits,videos,similar",
-      include_video_language: "en,hi,ja,ko,es,fr,null",
+      include_video_language: "en,null",
     });
 
     const normalized = normalizeMovie(details);
@@ -606,14 +644,8 @@ async function getMovieDetails(id) {
         : "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80",
     }));
 
-    // Find official trailer
-    const trailerVideo = (details.videos?.results || []).find(
-      (v) =>
-        v.site === "YouTube" &&
-        (v.type === "Trailer" || v.type === "Teaser")
-    ) || (details.videos?.results || []).find(
-      (v) => v.site === "YouTube"
-    ) || details.videos?.results?.[0];
+    // Find official English trailer from TMDB
+    const trailerVideo = pickBestEnglishTrailer(details.videos?.results);
 
     const trailerUrl = trailerVideo
       ? `https://www.youtube.com/embed/${trailerVideo.key}?autoplay=1&mute=0`
@@ -776,20 +808,16 @@ async function getNetflixCatalogue() {
       m.featured = true;
     });
 
-    // Fetch official trailer videos for featured candidates
+    // Fetch official English trailer videos for featured candidates
     await Promise.all(
       featuredMovies.map(async (m) => {
         try {
           const endpoint = m.isTV ? `/tv/${m.id}/videos` : `/movie/${m.id}/videos`;
           const videoData = await tmdbRequest(endpoint, {
-            include_video_language: "en,hi,ja,ko,es,fr,null",
+            language: "en-US",
+            include_video_language: "en,null",
           });
-          const trailerVideo =
-            (videoData.results || []).find(
-              (v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser")
-            ) ||
-            (videoData.results || []).find((v) => v.site === "YouTube") ||
-            videoData.results?.[0];
+          const trailerVideo = pickBestEnglishTrailer(videoData.results);
           if (trailerVideo?.key) {
             m.trailerKey = trailerVideo.key;
             m.trailerUrl = `https://www.youtube.com/embed/${trailerVideo.key}?autoplay=1&mute=0`;

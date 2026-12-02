@@ -285,12 +285,40 @@ function normalizeTMDBMovie(item, isTvOverride = false) {
   });
   const cast = rawCast.length > 0 ? rawCast : getFallbackCast(item.title || item.name, idStr);
 
-  const trailerVideo =
-    (item.videos?.results || []).find(
-      (v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser")
-    ) ||
-    (item.videos?.results || []).find((v) => v.site === "YouTube") ||
-    item.videos?.results?.[0];
+  const pickBestEnglishTrailer = (videos = []) => {
+    if (!Array.isArray(videos) || videos.length === 0) return null;
+    const yt = videos.filter((v) => v && v.site === "YouTube" && v.key);
+    if (yt.length === 0) return null;
+    const candidates = yt.filter((v) => v.type === "Trailer" || v.type === "Teaser");
+    if (candidates.length === 0) return null;
+    const englishPool = candidates.filter((v) => v.iso_639_1 === "en");
+    const finalPool = englishPool.length > 0 ? englishPool : candidates;
+    const score = (v) => {
+      let s = 0;
+      if (v.iso_639_1 === "en") s += 1000;
+      else if (!v.iso_639_1) s += 100;
+      if (v.iso_3166_1 === "US") s += 40;
+      else if (v.iso_3166_1 === "GB") s += 30;
+      if (v.type === "Trailer") s += 500;
+      else if (v.type === "Teaser") s += 200;
+      if (v.official === true) s += 120;
+      const name = String(v.name || "");
+      if (/\bofficial\s*(final\s*)?trailer\b/i.test(name)) s += 80;
+      else if (/\btrailer\b/i.test(name)) s += 40;
+      if (/\b(tv spot|spot|promo|featurette|behind the scenes|clip|dub|hindi|chinese|cantonese|mandarin)\b/i.test(name)) {
+        s -= 300;
+      }
+      if (Number(v.size) >= 1080) s += 15;
+      return s;
+    };
+    return [...finalPool].sort((a, b) => {
+      const diff = score(b) - score(a);
+      if (diff !== 0) return diff;
+      return String(b.published_at || "").localeCompare(String(a.published_at || ""));
+    })[0];
+  };
+
+  const trailerVideo = pickBestEnglishTrailer(item.videos?.results);
 
   const trailerUrl = trailerVideo
     ? `https://www.youtube.com/embed/${trailerVideo.key}?autoplay=1&mute=0`
@@ -547,7 +575,7 @@ export async function getMovieById(id, type) {
 
     try {
       const tmdbRes = await fetchWithTimeout(
-        `${TMDB_PROXY_URL}${primaryPath}?append_to_response=${appendParams}`,
+        `${TMDB_PROXY_URL}${primaryPath}?append_to_response=${appendParams}&language=en-US&include_video_language=en,null`,
         {},
         4000
       ).catch(() => null);
@@ -564,7 +592,7 @@ export async function getMovieById(id, type) {
         : "credits,videos,recommendations,similar";
 
       const fallbackRes = await fetchWithTimeout(
-        `${TMDB_PROXY_URL}${secondaryPath}?append_to_response=${secondaryAppend}`,
+        `${TMDB_PROXY_URL}${secondaryPath}?append_to_response=${secondaryAppend}&language=en-US&include_video_language=en,null`,
         {},
         4000
       ).catch(() => null);

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getMovies } from "../services/movieService";
 import { movies as fallbackMovies } from "../data/movies";
 
-const CACHE_KEY = "cineverse_catalogue_cache";
+const CACHE_KEY = "cineverse_catalogue_cache_v2";
 let memoryCache = null;
 
 const fallbackFeatured = fallbackMovies.filter((m) => m.featured || m.trending);
