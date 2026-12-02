@@ -1,4 +1,4 @@
-const CACHE_NAME = "cineverse-shell-v15";
+const CACHE_NAME = "cineverse-shell-v16";
 const APP_SHELL = ["/", "/favicon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
@@ -45,13 +45,16 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/assets/")) {
     event.respondWith(
       caches.match(request).then((cached) => {
-        const update = fetch(request).then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        });
+        const update = fetch(request)
+          .then((response) => {
+            const ct = response.headers.get("content-type") || "";
+            if (response.ok && !ct.includes("text/html")) {
+              const copy = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          })
+          .catch(() => cached);
         return cached || update;
       })
     );

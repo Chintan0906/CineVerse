@@ -236,6 +236,15 @@ function HeroSlideshow({ featuredMovies = [], watchlist = [], onToggleWatchlist,
                 )}
               </div>
 
+              {isActive && (
+                <div
+                  className="hero-slideshow-bg hero-slideshow-bg-blur active"
+                  style={{
+                    backgroundImage: `url("${movie.backdrop || movie.poster}")`,
+                  }}
+                />
+              )}
+
               {isActive && isTrailerMounted && slideTrailerKey && (
                 <div className={`hero-trailer-wrap ${isTrailerVisible ? "visible" : ""}`}>
                   <iframe

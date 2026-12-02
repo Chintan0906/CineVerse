@@ -5488,8 +5488,7 @@ header.navbar:hover {
    ========================================================================== */
 
 .app-shell.has-hero-backdrop {
-  --scroll-blur: 0px;
-  --scroll-brightness: 1;
+  --scroll-blur-opacity: 0;
   --scroll-scale: 1;
   --scroll-veil: 0;
   --hero-shift: 0px;
@@ -5540,6 +5539,15 @@ header.navbar:hover {
   transform-origin: center center !important;
   will-change: transform !important;
   transition: opacity 0.7s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.hero-fixed-backdrop .hero-slideshow-bg-blur {
+  z-index: 2 !important;
+  filter: blur(22px) brightness(0.56) saturate(1.15) !important;
+  transform: translate3d(0, 0, 0) scale(1.06) !important;
+  opacity: var(--scroll-blur-opacity, 0) !important;
+  will-change: opacity !important;
+  transition: none !important;
 }
 
 .hero-fixed-backdrop .hero-trailer-wrap {
@@ -5594,11 +5602,20 @@ header.navbar:hover {
   z-index: 3 !important;
 }
 
-/* Render Discovery Bar & Movie Sections immediately and skip offscreen layout/paint */
+/* Smooth GPU-only glide-up reveal for Discovery Bar & Movie Sections over blurred hero */
 .app-shell.has-hero-backdrop .discovery-bar,
 .app-shell.has-hero-backdrop .movie-section {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition:
+    opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.app-shell.has-hero-backdrop .discovery-bar.is-revealed,
+.app-shell.has-hero-backdrop .movie-section.is-revealed {
   opacity: 1;
-  transform: none;
+  transform: translate3d(0, 0, 0);
 }
 
 .movie-section {

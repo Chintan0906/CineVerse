@@ -6,17 +6,77 @@ import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
 import SpotlightSearch from "./components/common/SpotlightSearch";
 import ErrorBoundary from "./components/common/ErrorBoundary";
+import { CineVerseEmblem } from "./components/common/CineVerseLogo";
 import "./styles/global.css";
 import "./styles/cinematic-refresh.css";
 
-const MovieDetails = lazy(() => import("./pages/MovieDetails"));
-const SearchPage = lazy(() => import("./pages/SearchPage"));
-const AuthPage = lazy(() => import("./pages/AuthPage"));
-const ReelsPage = lazy(() => import("./pages/ReelsPage"));
-const MovieReelsPage = lazy(() => import("./pages/MovieReelsPage"));
-const AnimePage = lazy(() => import("./pages/AnimePage"));
-const ActorPage = lazy(() => import("./pages/ActorPage"));
-const ActorsFeedPage = lazy(() => import("./pages/ActorsFeedPage"));
+function lazyWithRetry(importer) {
+  return lazy(async () => {
+    const reloadKey = "cineverse_chunk_reload";
+    try {
+      const mod = await importer();
+      try {
+        sessionStorage.removeItem(reloadKey);
+      } catch (_) {}
+      return mod;
+    } catch (err) {
+      let alreadyReloaded = false;
+      try {
+        alreadyReloaded = sessionStorage.getItem(reloadKey) === "1";
+        if (!alreadyReloaded) sessionStorage.setItem(reloadKey, "1");
+      } catch (_) {}
+
+      if (!alreadyReloaded) {
+        window.location.reload();
+        return new Promise(() => {});
+      }
+      throw err;
+    }
+  });
+}
+
+const loadMovieDetails = () => import("./pages/MovieDetails");
+const loadSearchPage = () => import("./pages/SearchPage");
+const loadAuthPage = () => import("./pages/AuthPage");
+const loadReelsPage = () => import("./pages/ReelsPage");
+const loadMovieReelsPage = () => import("./pages/MovieReelsPage");
+const loadAnimePage = () => import("./pages/AnimePage");
+const loadActorPage = () => import("./pages/ActorPage");
+const loadActorsFeedPage = () => import("./pages/ActorsFeedPage");
+
+const MovieDetails = lazyWithRetry(loadMovieDetails);
+const SearchPage = lazyWithRetry(loadSearchPage);
+const AuthPage = lazyWithRetry(loadAuthPage);
+const ReelsPage = lazyWithRetry(loadReelsPage);
+const MovieReelsPage = lazyWithRetry(loadMovieReelsPage);
+const AnimePage = lazyWithRetry(loadAnimePage);
+const ActorPage = lazyWithRetry(loadActorPage);
+const ActorsFeedPage = lazyWithRetry(loadActorsFeedPage);
+
+function RouteLoadingFallback() {
+  return (
+    <div
+      className="movie-details-page"
+      style={{
+        minHeight: "100vh",
+        background: "#070a0d",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "14px",
+        color: "#b7c4c4",
+      }}
+      role="status"
+      aria-live="polite"
+    >
+      <CineVerseEmblem size={42} />
+      <span style={{ fontSize: "13px", letterSpacing: "0.08em", textTransform: "uppercase", opacity: 0.78 }}>
+        Loading CineVerse...
+      </span>
+    </div>
+  );
+}
 
 function AppRoutes() {
   const location = useLocation();
@@ -60,9 +120,28 @@ function AppRoutes() {
     };
 
     document.addEventListener("pointermove", handlePointerMove, { passive: true });
+
+    // Pre-warm lazy route chunks on idle so navigating to Actor / Details / Anime opens instantly
+    let idleId = 0;
+    let timerId = 0;
+    const warmRoutes = () => {
+      loadMovieDetails().catch(() => {});
+      loadActorPage().catch(() => {});
+      loadSearchPage().catch(() => {});
+      loadAnimePage().catch(() => {});
+      loadActorsFeedPage().catch(() => {});
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      idleId = window.requestIdleCallback(warmRoutes, { timeout: 2200 });
+    } else {
+      timerId = window.setTimeout(warmRoutes, 1200);
+    }
+
     return () => {
       document.removeEventListener("pointermove", handlePointerMove);
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (idleId && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
+      if (timerId) window.clearTimeout(timerId);
     };
   }, []);
 
@@ -70,7 +149,7 @@ function AppRoutes() {
     <div className="app">
       <div key={location.pathname} className="route-transition">
         <ErrorBoundary>
-          <Suspense fallback={<div className="movie-details-page" style={{ minHeight: "100vh", background: "#070a0d" }} />}>
+          <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/search" element={<SearchPage />} />

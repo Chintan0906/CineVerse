@@ -986,7 +986,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
 
   const hasHeroBackdrop = Boolean(!searchQuery && activeTab === "Home" && !hasBrowseFilters && featuredList.length > 0);
 
-  // Lightweight hero scale & veil on scroll (GPU-composited only, no per-frame blur)
+  // Lightweight GPU-composited hero blur crossfade, scale, & veil on scroll
   useEffect(() => {
     const el = homeShellRef.current;
     if (!el || !hasHeroBackdrop) return undefined;
@@ -997,12 +997,13 @@ function getCleanMovieSynopsis(movie, genres = []) {
       rafId = 0;
       const y = window.scrollY || 0;
       const vh = window.innerHeight || 900;
-      const progress = Math.min(Math.max(y / (vh * 0.65), 0), 1);
+      const progress = Math.min(Math.max(y / (vh * 0.6), 0), 1);
       if (progress === lastProgress) return;
       lastProgress = progress;
 
+      el.style.setProperty("--scroll-blur-opacity", progress.toFixed(3));
       el.style.setProperty("--scroll-scale", `${(1 + progress * 0.05).toFixed(4)}`);
-      el.style.setProperty("--scroll-veil", `${(progress * 0.86).toFixed(3)}`);
+      el.style.setProperty("--scroll-veil", `${(progress * 0.82).toFixed(3)}`);
       el.style.setProperty("--hero-shift", `${(-progress * 28).toFixed(1)}px`);
       el.style.setProperty("--hero-fade", `${(1 - progress * 0.72).toFixed(3)}`);
     };
@@ -1022,6 +1023,47 @@ function getCleanMovieSynopsis(movie, genres = []) {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [hasHeroBackdrop]);
+
+  // Lightweight IntersectionObserver scroll-reveal for rows & discovery bar (no MutationObserver)
+  useEffect(() => {
+    const root = homeShellRef.current;
+    if (!root || !hasHeroBackdrop) return undefined;
+
+    const mainEl = root.querySelector("main") || root;
+    const targets = mainEl.querySelectorAll(".discovery-bar, .movie-section");
+    if (!targets.length) return undefined;
+
+    if (typeof IntersectionObserver === "undefined") {
+      targets.forEach((node) => node.classList.add("is-revealed"));
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight + 120) {
+            entry.target.classList.add("is-revealed");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { rootMargin: "0px 0px 140px 0px", threshold: 0.01 }
+    );
+
+    targets.forEach((node) => {
+      if (node.classList.contains("is-revealed")) return;
+      const rect = node.getBoundingClientRect();
+      if (rect.top < window.innerHeight + 120) {
+        node.classList.add("is-revealed");
+      } else {
+        observer.observe(node);
+      }
+    });
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasHeroBackdrop, loading, categories.length, featuredList.length]);
 
   return (
     <div
