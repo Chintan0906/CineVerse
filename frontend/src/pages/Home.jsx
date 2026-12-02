@@ -986,7 +986,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
 
   const hasHeroBackdrop = Boolean(!searchQuery && activeTab === "Home" && !hasBrowseFilters && featuredList.length > 0);
 
-  // Lightweight GPU-composited hero blur crossfade, scale, & veil on scroll
+  // Progressive backdrop & trailer blur, subtle zoom, and hero parallax on scroll (matching MovieDetails)
   useEffect(() => {
     const el = homeShellRef.current;
     if (!el || !hasHeroBackdrop) return undefined;
@@ -997,14 +997,16 @@ function getCleanMovieSynopsis(movie, genres = []) {
       rafId = 0;
       const y = window.scrollY || 0;
       const vh = window.innerHeight || 900;
-      const progress = Math.min(Math.max(y / (vh * 0.6), 0), 1);
+      const progress = Math.min(Math.max(y / (vh * 0.65), 0), 1);
       if (progress === lastProgress) return;
       lastProgress = progress;
 
-      el.style.setProperty("--scroll-blur-opacity", progress.toFixed(3));
-      el.style.setProperty("--scroll-scale", `${(1 + progress * 0.05).toFixed(4)}`);
-      el.style.setProperty("--scroll-veil", `${(progress * 0.82).toFixed(3)}`);
-      el.style.setProperty("--hero-shift", `${(-progress * 28).toFixed(1)}px`);
+      const quantizedBlur = (Math.round(progress * 48) / 2).toFixed(1);
+      el.style.setProperty("--scroll-blur", `${quantizedBlur}px`);
+      el.style.setProperty("--scroll-brightness", `${(1 - progress * 0.56).toFixed(3)}`);
+      el.style.setProperty("--scroll-scale", `${(1 + progress * 0.065).toFixed(4)}`);
+      el.style.setProperty("--scroll-veil", `${(progress * 0.56).toFixed(3)}`);
+      el.style.setProperty("--hero-shift", `${(-progress * 30).toFixed(1)}px`);
       el.style.setProperty("--hero-fade", `${(1 - progress * 0.72).toFixed(3)}`);
     };
 
