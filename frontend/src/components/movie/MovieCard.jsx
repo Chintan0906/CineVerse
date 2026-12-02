@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Play,
@@ -12,6 +12,14 @@ import {
 import { useToast } from "../../context/ToastContext";
 import { prefetchMediaDetails } from "../../services/movieService";
 
+function getCardPosterUrl(poster) {
+  if (!poster || typeof poster !== "string") return "";
+  if (poster.includes("image.tmdb.org/t/p/w500/")) {
+    return poster.replace("/t/p/w500/", "/t/p/w342/");
+  }
+  return poster;
+}
+
 function MovieCard({
   movie,
   onSelect,
@@ -19,6 +27,7 @@ function MovieCard({
   isSaved = false,
   onToggleWatchlist,
   rank,
+  prioritizeImage = false,
 }) {
   const [imageError, setImageError] = useState(false);
   const prefetchTimerRef = useRef(null);
@@ -104,9 +113,6 @@ function MovieCard({
 
       <article
         className={`movie-card ${rank ? "top10-card" : ""}`}
-        style={{
-          "--poster-glow-image": movie.poster ? `url("${movie.poster}")` : "none",
-        }}
         onMouseEnter={schedulePrefetch}
         onMouseLeave={cancelPrefetch}
         onTouchStart={() => prefetchMediaDetails(movie)}
@@ -121,9 +127,11 @@ function MovieCard({
         <div className="movie-poster">
           {!imageError && movie.poster ? (
             <img
-              src={movie.poster}
+              src={getCardPosterUrl(movie.poster)}
               alt={`${movie.title} poster`}
-              loading="lazy"
+              loading={prioritizeImage ? "eager" : "lazy"}
+              decoding="async"
+              fetchPriority={prioritizeImage ? "high" : "auto"}
               onError={() => setImageError(true)}
             />
           ) : (
@@ -302,4 +310,4 @@ function MovieCard({
   );
 }
 
-export default MovieCard;
+export default memo(MovieCard);

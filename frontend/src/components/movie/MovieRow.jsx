@@ -18,6 +18,7 @@ function MovieRow({
   subtitle,
   showCount = false,
   isTop10 = false,
+  prioritize = false,
 }) {
   const rowRef = useRef(null);
 
@@ -120,6 +121,7 @@ function MovieRow({
               isSaved={isMovieSaved(movie)}
               onToggleWatchlist={onToggleWatchlist}
               rank={isTop10 ? index + 1 : undefined}
+              prioritizeImage={(prioritize || isTop10) && index < 6}
             />
           </div>
         ))}

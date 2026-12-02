@@ -986,22 +986,23 @@ function getCleanMovieSynopsis(movie, genres = []) {
 
   const hasHeroBackdrop = Boolean(!searchQuery && activeTab === "Home" && !hasBrowseFilters && featuredList.length > 0);
 
-  // Progressive hero backdrop blur, scale, and veil on scroll (matching MovieDetails)
+  // Lightweight hero scale & veil on scroll (GPU-composited only, no per-frame blur)
   useEffect(() => {
     const el = homeShellRef.current;
     if (!el || !hasHeroBackdrop) return undefined;
 
     let rafId = 0;
+    let lastProgress = -1;
     const updateScrollVars = () => {
       rafId = 0;
       const y = window.scrollY || 0;
       const vh = window.innerHeight || 900;
       const progress = Math.min(Math.max(y / (vh * 0.65), 0), 1);
+      if (progress === lastProgress) return;
+      lastProgress = progress;
 
-      el.style.setProperty("--scroll-blur", `${(progress * 24).toFixed(2)}px`);
-      el.style.setProperty("--scroll-brightness", `${(1 - progress * 0.58).toFixed(3)}`);
-      el.style.setProperty("--scroll-scale", `${(1 + progress * 0.065).toFixed(4)}`);
-      el.style.setProperty("--scroll-veil", `${(progress * 0.62).toFixed(3)}`);
+      el.style.setProperty("--scroll-scale", `${(1 + progress * 0.05).toFixed(4)}`);
+      el.style.setProperty("--scroll-veil", `${(progress * 0.86).toFixed(3)}`);
       el.style.setProperty("--hero-shift", `${(-progress * 28).toFixed(1)}px`);
       el.style.setProperty("--hero-fade", `${(1 - progress * 0.72).toFixed(3)}`);
     };
@@ -1021,58 +1022,6 @@ function getCleanMovieSynopsis(movie, genres = []) {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [hasHeroBackdrop]);
-
-  // Smooth IntersectionObserver + MutationObserver scroll-reveal for rows & discovery bar over blurred hero
-  useEffect(() => {
-    const root = homeShellRef.current;
-    if (!root || !hasHeroBackdrop) return undefined;
-
-    const mainEl = root.querySelector("main") || root;
-
-    if (typeof IntersectionObserver === "undefined") {
-      mainEl.querySelectorAll(".discovery-bar, .movie-section").forEach((node) => node.classList.add("is-revealed"));
-      return undefined;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight) {
-            entry.target.classList.add("is-revealed");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { rootMargin: "0px 0px 80px 0px", threshold: 0.01 }
-    );
-
-    const observeTargets = () => {
-      const targets = mainEl.querySelectorAll(".discovery-bar:not(.is-revealed), .movie-section:not(.is-revealed)");
-      targets.forEach((node) => {
-        const rect = node.getBoundingClientRect();
-        if (rect.top < window.innerHeight + 60) {
-          node.classList.add("is-revealed");
-        } else {
-          observer.observe(node);
-        }
-      });
-    };
-
-    observeTargets();
-
-    let mutationObserver;
-    if (typeof MutationObserver !== "undefined") {
-      mutationObserver = new MutationObserver(() => {
-        observeTargets();
-      });
-      mutationObserver.observe(mainEl, { childList: true, subtree: true });
-    }
-
-    return () => {
-      observer.disconnect();
-      if (mutationObserver) mutationObserver.disconnect();
-    };
-  }, [hasHeroBackdrop, loading, featuredList.length]);
 
   return (
     <div
@@ -1376,13 +1325,14 @@ function getCleanMovieSynopsis(movie, genres = []) {
               )}
 
               {/* Dynamic Netflix Rows */}
-              {categories.map((category) => (
+              {categories.map((category, categoryIndex) => (
                 <MovieRow
                   key={category.id}
                   id={category.id}
                   title={category.title}
                   subtitle={category.subtitle}
                   isTop10={category.isTop10}
+                  prioritize={categoryIndex < 2}
                   movies={category.movies}
                   onSelect={handleSelectMovie}
                   onPlay={handlePlay}
