@@ -351,15 +351,63 @@ const STREAM_SERVERS = [
     },
   },
   {
-    id: "peachify",
+    id: "primesrc",
     name: "Server 20",
     quality: "1080p / 4K HD",
-    speed: "Peachify CDN",
+    speed: "PrimeSrc Multi-CDN",
     badge: "Cloud Mirror",
     getUrl: (tmdbId, isTv, season, episode) => {
       return isTv
-        ? `https://peachify.top/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
-        : `https://peachify.top/embed/movie/${tmdbId}`;
+        ? `https://primesrc.me/embed/tv?tmdb=${tmdbId}&season=${season || 1}&episode=${episode || 1}`
+        : `https://primesrc.me/embed/movie?tmdb=${tmdbId}`;
+    },
+  },
+  {
+    id: "vidyst",
+    name: "Server 21",
+    quality: "1080p / 4K Premium",
+    speed: "VidY Edge",
+    badge: "HD Stream",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://www.vidy.st/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://www.vidy.st/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "embed2stream",
+    name: "Server 22",
+    quality: "1080p Full HD",
+    speed: "2Embed Stream",
+    badge: "Fast Mirror",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://www.2embed.stream/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://www.2embed.stream/embed/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "flicky",
+    name: "Server 23",
+    quality: "1080p Multi-Source",
+    speed: "Flicky Host",
+    badge: "Multi-CDN",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://flicky.host/embed/tv/?id=${tmdbId}&season=${season || 1}&episode=${episode || 1}`
+        : `https://flicky.host/embed/movie/?id=${tmdbId}`;
+    },
+  },
+  {
+    id: "moviesapi",
+    name: "Server 24",
+    quality: "1080p Bravo Feed",
+    speed: "MoviesAPI VIP",
+    badge: "VIP Mirror",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://moviesapi.vip/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://moviesapi.vip/movie/${tmdbId}`;
     },
   },
 ];
@@ -573,7 +621,7 @@ function CineStreamPlayer({
   );
   const [serverPage, setServerPage] = useState(() => {
     const idx = STREAM_SERVERS.findIndex((s) => s.id === activeServer.id);
-    return idx >= 0 ? Math.floor(idx / 10) : 0;
+    return idx >= 0 ? Math.floor(idx / 8) : 0;
   });
   const liveTimeRef = useRef(media?.resumePlayback ? Number(media?.currentTime || 0) : 0);
 
@@ -1392,8 +1440,8 @@ function CineStreamPlayer({
           </div>
 
           <div className="cine-sidebox-list" role="tablist">
-            {STREAM_SERVERS.slice(serverPage * 10, (serverPage + 1) * 10).map((server, index) => {
-              const globalIndex = serverPage * 10 + index;
+            {STREAM_SERVERS.slice(serverPage * 8, (serverPage + 1) * 8).map((server, index) => {
+              const globalIndex = serverPage * 8 + index;
               const isActive = server.id === activeServer.id;
               const serverNum = String(globalIndex + 1).padStart(2, "0");
               return (
@@ -1472,7 +1520,7 @@ function CineStreamPlayer({
           <div className="cine-sidebox-footer">
             <div className="cine-sidebox-pager">
               <span className="cine-sidebox-page-info">
-                Servers {serverPage * 10 + 1}–{Math.min((serverPage + 1) * 10, STREAM_SERVERS.length)} of {STREAM_SERVERS.length}
+                Servers {serverPage * 8 + 1}–{Math.min((serverPage + 1) * 8, STREAM_SERVERS.length)} of {STREAM_SERVERS.length}
               </span>
               <div className="cine-sidebox-pager-btns">
                 {serverPage > 0 && (
@@ -1480,20 +1528,20 @@ function CineStreamPlayer({
                     type="button"
                     className="cine-sidebox-page-btn"
                     onClick={() => setServerPage((p) => Math.max(0, p - 1))}
-                    aria-label="Previous 10 servers"
+                    aria-label="Previous 8 servers"
                   >
                     <ChevronLeft size={14} />
-                    <span>Prev 10</span>
+                    <span>Prev 8</span>
                   </button>
                 )}
-                {(serverPage + 1) * 10 < STREAM_SERVERS.length && (
+                {(serverPage + 1) * 8 < STREAM_SERVERS.length && (
                   <button
                     type="button"
                     className="cine-sidebox-page-btn primary"
                     onClick={() => setServerPage((p) => p + 1)}
-                    aria-label="Next 10 servers"
+                    aria-label="Next 8 servers"
                   >
-                    <span>Next 10</span>
+                    <span>Next 8</span>
                     <ChevronRight size={14} />
                   </button>
                 )}
