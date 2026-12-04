@@ -920,6 +920,91 @@ function getCleanMovieSynopsis(movie, genres = []) {
 
   const homeShellRef = useRef(null);
 
+  // Loading state (Prime / Netflix cinematic boot animation - only on cold session boot and NEVER when streaming)
+  const isColdBoot = !hasBooted && !isStreamingQuery;
+  const hasHeroBackdrop = Boolean(!searchQuery && activeTab === "Home" && !hasBrowseFilters && featuredList.length > 0);
+
+  // Progressive backdrop & trailer blur, subtle zoom, and hero parallax on scroll (matching MovieDetails)
+  useEffect(() => {
+    const el = homeShellRef.current;
+    if (!el || !hasHeroBackdrop || (loading && isColdBoot) || error) return undefined;
+
+    let rafId = 0;
+    let lastProgress = -1;
+    const updateScrollVars = () => {
+      rafId = 0;
+      const y = window.scrollY || 0;
+      const vh = window.innerHeight || 900;
+      const progress = Math.min(Math.max(y / (vh * 0.65), 0), 1);
+      if (progress === lastProgress) return;
+      lastProgress = progress;
+
+      const quantizedBlur = (Math.round(progress * 48) / 2).toFixed(1);
+      el.style.setProperty("--scroll-blur", `${quantizedBlur}px`);
+      el.style.setProperty("--scroll-brightness", `${(1 - progress * 0.56).toFixed(3)}`);
+      el.style.setProperty("--scroll-scale", `${(1 + progress * 0.065).toFixed(4)}`);
+      el.style.setProperty("--scroll-veil", `${(progress * 0.56).toFixed(3)}`);
+      el.style.setProperty("--hero-shift", `${(-progress * 30).toFixed(1)}px`);
+      el.style.setProperty("--hero-fade", `${(1 - progress * 0.72).toFixed(3)}`);
+    };
+
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateScrollVars);
+      }
+    };
+
+    updateScrollVars();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [hasHeroBackdrop, loading, isColdBoot, error]);
+
+  // Lightweight IntersectionObserver scroll-reveal for rows & discovery bar (no MutationObserver)
+  useEffect(() => {
+    const root = homeShellRef.current;
+    if (!root || !hasHeroBackdrop || (loading && isColdBoot) || error) return undefined;
+
+    const mainEl = root.querySelector("main") || root;
+    const targets = mainEl.querySelectorAll(".discovery-bar, .movie-section");
+    if (!targets.length) return undefined;
+
+    if (typeof IntersectionObserver === "undefined") {
+      targets.forEach((node) => node.classList.add("is-revealed"));
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight + 120) {
+            entry.target.classList.add("is-revealed");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { rootMargin: "0px 0px 140px 0px", threshold: 0.01 }
+    );
+
+    targets.forEach((node) => {
+      if (node.classList.contains("is-revealed")) return;
+      const rect = node.getBoundingClientRect();
+      if (rect.top < window.innerHeight + 120) {
+        node.classList.add("is-revealed");
+      } else {
+        observer.observe(node);
+      }
+    });
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasHeroBackdrop, loading, isColdBoot, error, categories.length, featuredList.length]);
+
   // Handle Escape key
   function handleModalKeyDown(event) {
     if (event.key === "Escape") {
@@ -931,9 +1016,6 @@ function getCleanMovieSynopsis(movie, genres = []) {
       setSearchOpen(false);
     }
   }
-
-  // Loading state (Prime / Netflix cinematic boot animation - only on cold session boot and NEVER when streaming)
-  const isColdBoot = !hasBooted && !isStreamingQuery;
 
   if (loading && isColdBoot) {
     return (
@@ -983,89 +1065,6 @@ function getCleanMovieSynopsis(movie, genres = []) {
 
     window.setTimeout(() => setShareFeedback(""), 2400);
   };
-
-  const hasHeroBackdrop = Boolean(!searchQuery && activeTab === "Home" && !hasBrowseFilters && featuredList.length > 0);
-
-  // Progressive backdrop & trailer blur, subtle zoom, and hero parallax on scroll (matching MovieDetails)
-  useEffect(() => {
-    const el = homeShellRef.current;
-    if (!el || !hasHeroBackdrop) return undefined;
-
-    let rafId = 0;
-    let lastProgress = -1;
-    const updateScrollVars = () => {
-      rafId = 0;
-      const y = window.scrollY || 0;
-      const vh = window.innerHeight || 900;
-      const progress = Math.min(Math.max(y / (vh * 0.65), 0), 1);
-      if (progress === lastProgress) return;
-      lastProgress = progress;
-
-      const quantizedBlur = (Math.round(progress * 48) / 2).toFixed(1);
-      el.style.setProperty("--scroll-blur", `${quantizedBlur}px`);
-      el.style.setProperty("--scroll-brightness", `${(1 - progress * 0.56).toFixed(3)}`);
-      el.style.setProperty("--scroll-scale", `${(1 + progress * 0.065).toFixed(4)}`);
-      el.style.setProperty("--scroll-veil", `${(progress * 0.56).toFixed(3)}`);
-      el.style.setProperty("--hero-shift", `${(-progress * 30).toFixed(1)}px`);
-      el.style.setProperty("--hero-fade", `${(1 - progress * 0.72).toFixed(3)}`);
-    };
-
-    const onScroll = () => {
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(updateScrollVars);
-      }
-    };
-
-    updateScrollVars();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [hasHeroBackdrop]);
-
-  // Lightweight IntersectionObserver scroll-reveal for rows & discovery bar (no MutationObserver)
-  useEffect(() => {
-    const root = homeShellRef.current;
-    if (!root || !hasHeroBackdrop) return undefined;
-
-    const mainEl = root.querySelector("main") || root;
-    const targets = mainEl.querySelectorAll(".discovery-bar, .movie-section");
-    if (!targets.length) return undefined;
-
-    if (typeof IntersectionObserver === "undefined") {
-      targets.forEach((node) => node.classList.add("is-revealed"));
-      return undefined;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight + 120) {
-            entry.target.classList.add("is-revealed");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { rootMargin: "0px 0px 140px 0px", threshold: 0.01 }
-    );
-
-    targets.forEach((node) => {
-      if (node.classList.contains("is-revealed")) return;
-      const rect = node.getBoundingClientRect();
-      if (rect.top < window.innerHeight + 120) {
-        node.classList.add("is-revealed");
-      } else {
-        observer.observe(node);
-      }
-    });
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [hasHeroBackdrop, loading, categories.length, featuredList.length]);
 
   return (
     <div
