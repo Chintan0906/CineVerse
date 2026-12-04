@@ -1,11 +1,9 @@
 import { memo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   Play,
   Plus,
   Check,
   Star,
-  Info,
   Clock3,
   Film,
 } from "lucide-react";
@@ -31,7 +29,6 @@ function MovieCard({
 }) {
   const [imageError, setImageError] = useState(false);
   const prefetchTimerRef = useRef(null);
-  const navigate = useNavigate();
   const { showToast } = useToast();
 
   const schedulePrefetch = () => {
@@ -65,13 +62,6 @@ function MovieCard({
     if (onSelect) {
       onSelect(movie);
     }
-  };
-
-  const handleViewDetails = (event) => {
-    event.stopPropagation();
-    navigate(`/movie/${movie.id}${isTv ? "?type=tv" : ""}`, {
-      state: { mediaType: isTv ? "tv" : "movie", isTV: isTv, movie },
-    });
   };
 
   const handleWatchlistClick = (event) => {
@@ -248,17 +238,6 @@ function MovieCard({
                   <span>{movie.genre}</span>
                 </div>
               )}
-
-              {/* DEDICATED VIEW DETAILS OVAL BUTTON */}
-              <button
-                type="button"
-                className="card-view-details-btn"
-                onClick={handleViewDetails}
-                title="View Full Movie Details Page"
-              >
-                <Info size={14} />
-                <span>View Details</span>
-              </button>
             </div>
           </div>
         </div>
