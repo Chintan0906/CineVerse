@@ -411,7 +411,7 @@ async function searchMultimedia(query) {
 async function getTVShowDetails(id) {
   try {
     const details = await tmdbRequest(`/tv/${id}`, {
-      append_to_response: "credits,videos,similar",
+      append_to_response: "credits,videos,similar,season/1",
       include_video_language: "en,null",
     });
 
@@ -439,6 +439,25 @@ async function getTVShowDetails(id) {
       .slice(0, 12)
       .map((show) => normalizeMovie(show, { media_type: "tv" }));
 
+    // Season 1 episodes bundled in the same TMDB call
+    const rawSeason1 = details["season/1"]?.episodes || [];
+    const season1Episodes = rawSeason1.map((ep) => ({
+      id: ep.id || `s1e${ep.episode_number}`,
+      name: ep.name || `Episode ${ep.episode_number}`,
+      episodeNumber: ep.episode_number,
+      episode_number: ep.episode_number,
+      seasonNumber: 1,
+      season_number: 1,
+      overview: ep.overview || `Episode ${ep.episode_number} of Season 1.`,
+      still: ep.still_path ? `${IMAGE_BASE_URL}/w500${ep.still_path}` : "",
+      still_path: ep.still_path ? `${IMAGE_BASE_URL}/w500${ep.still_path}` : "",
+      rating: ep.vote_average ? Number(ep.vote_average).toFixed(1) : "8.0",
+      vote_average: ep.vote_average || 8.0,
+      runtime: ep.runtime || 45,
+      airDate: ep.air_date || "",
+      air_date: ep.air_date || "",
+    }));
+
     return {
       ...normalized,
       tagline: details.tagline || "",
@@ -447,6 +466,7 @@ async function getTVShowDetails(id) {
       numberOfSeasons: details.number_of_seasons || 0,
       numberOfEpisodes: details.number_of_episodes || 0,
       seasons: details.seasons || [],
+      season1Episodes,
       cast,
       trailerUrl,
       trailerKey: trailerVideo?.key || null,

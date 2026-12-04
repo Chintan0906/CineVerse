@@ -151,6 +151,8 @@ function MovieDetails() {
     // 2. Instant cache from catalogue
     try {
       const raw =
+        sessionStorage.getItem("cineverse_catalogue_cache_v2") ||
+        localStorage.getItem("cineverse_catalogue_cache_v2") ||
         sessionStorage.getItem("cineverse_catalogue_cache") ||
         localStorage.getItem("cineverse_catalogue_cache");
       if (raw) {
@@ -514,7 +516,7 @@ function MovieDetails() {
   const displayRevenue = movie?.revenue || KNOWN_FINANCIALS[String(movie?.id || id)]?.revenue || null;
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "instant" });
     if (!movie) {
       setLoading(true);
     }
@@ -551,6 +553,17 @@ function MovieDetails() {
         setMovie(normalizedData);
         setIsDetailsLoaded(true);
         setError("");
+        if (
+          isTv &&
+          Number(selectedSeason) === 1 &&
+          Array.isArray(normalizedData.season1Episodes) &&
+          normalizedData.season1Episodes.length > 0
+        ) {
+          setEpisodes((prev) => {
+            const prevHasReal = Array.isArray(prev) && prev.length > 0 && prev.some((ep) => !ep.isFallback);
+            return prevHasReal ? prev : normalizedData.season1Episodes;
+          });
+        }
         try {
           sessionStorage.setItem(`cineverse_details_${id}`, JSON.stringify(normalizedData));
         } catch (_) {}

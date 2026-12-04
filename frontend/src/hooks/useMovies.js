@@ -41,7 +41,7 @@ export function useMovies() {
   const [movies, setMovies] = useState(() => initialCache?.movies || fallbackMovies);
   const [categories, setCategories] = useState(() => initialCache?.categories || []);
   const [featuredMovies, setFeaturedMovies] = useState(() => initialCache?.featuredMovies || defaultFeaturedList);
-  const [loading, setLoading] = useState(() => !initialCache);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {

@@ -358,6 +358,26 @@ function normalizeTMDBMovie(item, isTvOverride = false) {
     poster: s.poster_path ? `${TMDB_IMAGE_BASE}/w300${s.poster_path}` : poster,
   }));
 
+  const rawSeason1 = Array.isArray(item["season/1"]?.episodes) ? item["season/1"].episodes : [];
+  const season1Episodes = rawSeason1.map((ep) => {
+    const epNum = Number(ep.episode_number ?? ep.episodeNumber ?? 1);
+    const stillUrl = ep.still_path ? `${TMDB_IMAGE_BASE}/w500${ep.still_path}` : "";
+    return {
+      id: ep.id || `s1e${epNum}`,
+      name: ep.name || `Episode ${epNum}`,
+      episodeNumber: epNum,
+      episode_number: epNum,
+      seasonNumber: 1,
+      season_number: 1,
+      overview: ep.overview || `Episode ${epNum} of Season 1.`,
+      still: stillUrl,
+      still_path: stillUrl,
+      rating: ep.vote_average ? Number(ep.vote_average).toFixed(1) : "8.0",
+      runtime: ep.runtime || 45,
+      airDate: ep.air_date || "",
+    };
+  });
+
   return {
     id: String(item.id),
     tmdbId: item.id,
@@ -380,6 +400,7 @@ function normalizeTMDBMovie(item, isTvOverride = false) {
     budget,
     revenue,
     seasons: seasons || [],
+    season1Episodes,
     numberOfSeasons: item.number_of_seasons || (seasons?.length || 0),
     status: item.status || "Released",
     tagline: item.tagline || "",
@@ -512,14 +533,28 @@ export function prefetchMediaDetails(movieOrId, explicitType) {
     explicitType === "tv" ||
     (typeof movieOrId === "object" && Boolean(movieOrId?.mediaType === "tv" || movieOrId?.isTV));
   const type = isTv ? "tv" : "movie";
-  if (getCachedMediaDetails(id, type)) return;
-  (isTv ? getTVShowById(id) : getMovieById(id, type)).catch(() => {});
+  if (!getCachedMediaDetails(id, type)) {
+    (isTv ? getTVShowById(id) : getMovieById(id, type)).catch(() => {});
+  }
+  if (isTv) {
+    getTVSeasonEpisodes(id, 1).catch(() => {});
+  }
 }
 
 function storeMediaDetailsCache(idStr, isTv, data) {
   if (!data) return data;
   const key = `${isTv ? "tv" : "movie"}_${idStr}`;
   mediaDetailsMemoryCache.set(key, data);
+  try {
+    sessionStorage.setItem(`cineverse_details_${idStr}`, JSON.stringify(data));
+  } catch (_) {}
+  if (Array.isArray(data.season1Episodes) && data.season1Episodes.length > 0) {
+    const epKey = `${idStr}_s1`;
+    seasonEpisodesCache.set(epKey, data.season1Episodes);
+    try {
+      sessionStorage.setItem(`cineverse_episodes_${epKey}`, JSON.stringify(data.season1Episodes));
+    } catch (_) {}
+  }
   if (typeof window !== "undefined" && data.backdrop && !String(data.backdrop).includes("placeholder")) {
     const img = new Image();
     img.src = data.backdrop;
@@ -535,6 +570,17 @@ export async function getMovieById(id, type) {
   const memCached = getCachedMediaDetails(idStr, type);
   if (memCached) return memCached;
 
+  try {
+    const rawSession = sessionStorage.getItem(`cineverse_details_${idStr}`);
+    if (rawSession) {
+      const parsed = JSON.parse(rawSession);
+      if (parsed && String(parsed.id || parsed.tmdbId) === idStr && Array.isArray(parsed.cast) && parsed.cast.length > 0) {
+        mediaDetailsMemoryCache.set(cacheKey, parsed);
+        return parsed;
+      }
+    }
+  } catch (_) {}
+
   if (mediaDetailsInflight.has(cacheKey)) {
     return mediaDetailsInflight.get(cacheKey);
   }
@@ -544,13 +590,13 @@ export async function getMovieById(id, type) {
     const secondaryPath = isTv ? `/movie/${id}` : `/tv/${id}`;
     const cached = findMovieInCache(id);
 
-    // 1. Try backend API first
+    // 1. Try backend API first (short timeout so fallback is fast)
     try {
       const query = type ? `?type=${encodeURIComponent(type)}` : "";
       const response = await fetchWithTimeout(
         `${API_BASE_URL}/movies/${encodeURIComponent(id)}${query}`,
         {},
-        5000
+        3000
       );
       if (response.ok) {
         const result = await response.json();
@@ -570,14 +616,14 @@ export async function getMovieById(id, type) {
 
     // 2. Fallback via secure server TMDB proxy (server injects API key; client never sees it)
     const appendParams = isTv
-      ? "credits,aggregate_credits,videos,recommendations,similar"
+      ? "credits,aggregate_credits,videos,recommendations,similar,season/1"
       : "credits,videos,recommendations,similar";
 
     try {
       const tmdbRes = await fetchWithTimeout(
         `${TMDB_PROXY_URL}${primaryPath}?append_to_response=${appendParams}&language=en-US&include_video_language=en,null`,
         {},
-        4000
+        3500
       ).catch(() => null);
 
       if (tmdbRes && tmdbRes.ok) {
@@ -588,13 +634,13 @@ export async function getMovieById(id, type) {
 
     try {
       const secondaryAppend = !isTv
-        ? "credits,aggregate_credits,videos,recommendations,similar"
+        ? "credits,aggregate_credits,videos,recommendations,similar,season/1"
         : "credits,videos,recommendations,similar";
 
       const fallbackRes = await fetchWithTimeout(
         `${TMDB_PROXY_URL}${secondaryPath}?append_to_response=${secondaryAppend}&language=en-US&include_video_language=en,null`,
         {},
-        4000
+        3500
       ).catch(() => null);
 
       if (fallbackRes && fallbackRes.ok) {
@@ -662,49 +708,11 @@ export async function getMovieById(id, type) {
 }
 
 export async function getTVShowById(id) {
-  const idStr = String(id);
-  const memCached = getCachedMediaDetails(idStr, "tv");
-  if (memCached) return memCached;
-
-  const cacheKey = `tv_${idStr}`;
-  if (mediaDetailsInflight.has(cacheKey)) {
-    return mediaDetailsInflight.get(cacheKey);
-  }
-
-  const task = (async () => {
-    try {
-      const response = await fetchWithTimeout(
-        `${API_BASE_URL}/movies/tv/${encodeURIComponent(id)}`,
-        {},
-        5000
-      );
-      if (response.ok) {
-        const result = await response.json();
-        if (result.data) {
-          const d = result.data;
-          const genres = d.genres || (d.genre ? [d.genre] : ["TV Series"]);
-          return storeMediaDetailsCache(idStr, true, {
-            ...d,
-            isTV: true,
-            mediaType: "tv",
-            cast: Array.isArray(d.cast) && d.cast.length > 0 ? d.cast : getFallbackCast(d.title || d.name, idStr),
-            similar: Array.isArray(d.similar) && d.similar.length > 0 ? d.similar : getFallbackSimilar(idStr, genres),
-          });
-        }
-      }
-    } catch (_) {}
-
-    mediaDetailsInflight.delete(cacheKey);
-    return getMovieById(id, "tv");
-  })().finally(() => {
-    mediaDetailsInflight.delete(cacheKey);
-  });
-
-  mediaDetailsInflight.set(cacheKey, task);
-  return task;
+  return getMovieById(id, "tv");
 }
 
 const seasonEpisodesCache = new Map();
+const seasonEpisodesInflight = new Map();
 
 export async function getTVSeasonEpisodes(id, seasonNumber) {
   const sNum = Number(seasonNumber) || 1;
@@ -725,13 +733,18 @@ export async function getTVSeasonEpisodes(id, seasonNumber) {
     }
   } catch (_) {}
 
-  // 1. Try backend API with generous timeout
-  try {
-    const response = await fetchWithTimeout(
-      `${API_BASE_URL}/movies/${encodeURIComponent(id)}/seasons/${encodeURIComponent(sNum)}`,
-      {},
-      8000
-    );
+  if (seasonEpisodesInflight.has(cacheKey)) {
+    return seasonEpisodesInflight.get(cacheKey);
+  }
+
+  const task = (async () => {
+    // 1. Try backend API
+    try {
+      const response = await fetchWithTimeout(
+        `${API_BASE_URL}/movies/${encodeURIComponent(id)}/seasons/${encodeURIComponent(sNum)}`,
+        {},
+        4000
+      );
     if (response.ok) {
       const result = await response.json();
       if (Array.isArray(result.data) && result.data.length > 0) {
@@ -765,7 +778,7 @@ export async function getTVSeasonEpisodes(id, seasonNumber) {
     const res = await fetchWithTimeout(
       `${TMDB_PROXY_URL}/tv/${id}/season/${sNum}`,
       {},
-      8000
+      4000
     ).catch(() => null);
 
     if (res && res.ok) {
@@ -812,6 +825,12 @@ export async function getTVSeasonEpisodes(id, seasonNumber) {
     airDate: "",
     isFallback: true,
   }));
+  })().finally(() => {
+    seasonEpisodesInflight.delete(cacheKey);
+  });
+
+  seasonEpisodesInflight.set(cacheKey, task);
+  return task;
 }
 
 export async function searchMovies(query) {
