@@ -12,10 +12,10 @@ export function LenisProvider({ children }) {
     if (prefersReduced) return undefined;
 
     const instance = new Lenis({
-      lerp: 0.085,
+      lerp: 0.125,
       smoothWheel: true,
-      wheelMultiplier: 0.95,
-      touchMultiplier: 1.5,
+      wheelMultiplier: 1.0,
+      touchMultiplier: 1.4,
       autoRaf: true,
       prevent: (node) =>
         Boolean(

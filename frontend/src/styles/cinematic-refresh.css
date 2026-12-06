@@ -197,30 +197,33 @@ body {
   margin-bottom: clamp(30px, 4vw, 54px) !important;
   padding-inline: clamp(18px, 4.1vw, 66px) !important;
   scroll-margin-top: 92px;
-  --row-scroll-scale: 1;
-  --row-scroll-glow: 0.35;
 }
 
-/* Soft ambient cinema glow behind movie cards driven by Anime.js onScroll */
+/* Lightweight single ambient cinema glow behind active centered row */
 .movie-row-scroll-glow {
   position: absolute;
   left: 50%;
   top: 56%;
   width: min(92vw, 1320px);
-  height: 300px;
-  transform: translate3d(-50%, -50%, 0) scale(calc(0.88 + var(--row-scroll-glow, 0.35) * 0.22));
+  height: 290px;
+  transform: translate3d(-50%, -50%, 0) scale(0.92);
   border-radius: 999px;
   background: radial-gradient(
     ellipse at center,
-    rgba(117, 227, 205, 0.24) 0%,
-    rgba(168, 255, 235, 0.12) 34%,
-    rgba(255, 255, 255, 0.04) 56%,
+    rgba(117, 227, 205, 0.2) 0%,
+    rgba(168, 255, 235, 0.09) 34%,
+    rgba(255, 255, 255, 0.03) 56%,
     transparent 74%
   );
-  opacity: calc(var(--row-scroll-glow, 0.35));
+  opacity: 0.15;
+  transition: opacity 420ms ease, transform 440ms cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
   z-index: 0;
-  will-change: transform, opacity;
+}
+
+.movie-section.is-in-focus .movie-row-scroll-glow {
+  opacity: 0.92;
+  transform: translate3d(-50%, -50%, 0) scale(1.06);
 }
 
 .movie-section-header {
@@ -285,9 +288,13 @@ body {
 .movie-card-wrapper {
   position: relative;
   width: 100% !important;
-  transform: scale(var(--row-scroll-scale, 1));
+  transform: scale(0.965);
   transform-origin: center center;
-  will-change: transform;
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.movie-section.is-in-focus .movie-card-wrapper {
+  transform: scale(1.025);
 }
 
 .movie-card {
@@ -297,24 +304,6 @@ body {
   border-radius: 12px !important;
   transform-origin: center bottom;
   transition: transform 240ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 240ms ease !important;
-}
-
-/* Luminous behind-card light glow illuminated on scroll */
-.movie-card-scroll-light {
-  position: absolute;
-  inset: -18px -14px 22px;
-  z-index: 0;
-  border-radius: 22px;
-  background: radial-gradient(
-    ellipse at 50% 52%,
-    rgba(117, 227, 205, 0.44) 0%,
-    rgba(168, 255, 235, 0.2) 44%,
-    transparent 74%
-  );
-  opacity: calc(var(--row-scroll-glow, 0.35));
-  transform: scale(calc(0.9 + var(--row-scroll-glow, 0.35) * 0.16));
-  pointer-events: none;
-  will-change: opacity, transform;
 }
 
 /* =====================================================
@@ -394,7 +383,7 @@ body {
   border: 1px solid rgba(215, 240, 236, 0.14) !important;
   border-radius: 12px !important;
   background: #11191d !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), 0 0 calc(26px * var(--row-scroll-glow, 0.25)) rgba(117, 227, 205, calc(var(--row-scroll-glow, 0.25) * 0.24)) !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42) !important;
 }
 
 .movie-poster img {
@@ -5588,6 +5577,13 @@ header.navbar:hover {
   overflow: hidden !important;
   pointer-events: none !important;
   background: #070a0d !important;
+  transition: visibility 0s linear 0s, opacity 180ms ease;
+}
+
+/* Stop compositing full-screen blurred YouTube iframe once user scrolls past hero */
+.app-shell.has-hero-backdrop[data-hero-hidden="true"] .hero-fixed-backdrop {
+  visibility: hidden !important;
+  opacity: 0 !important;
 }
 
 .hero-slide-bg-layer {

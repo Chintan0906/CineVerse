@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { animate, stagger } from "animejs";
-import { useLenis } from "../../context/LenisContext";
 
 import MovieCard from "./MovieCard";
 
@@ -24,8 +23,7 @@ function MovieRow({
   const loopAnimRef = useRef(null);
   const isPausedByUserRef = useRef(false);
   const isInViewRef = useRef(false);
-  const [isUserPaused, setIsUserPaused] = useState(false);
-  const lenis = useLenis();
+  const [isInFocus, setIsInFocus] = useState(false);
 
   // Use up to 20 cards and repeat seamlessly for unlimited auto-scrolling
   const loopCards = useMemo(() => (movies || []).slice(0, 20), [movies]);
@@ -35,86 +33,54 @@ function MovieRow({
     [loopCards, shouldAutoLoop]
   );
 
-  // Scroll-linked card scale + behind-card ambient light glow + Anime.js stagger entrance
+  // Zero-lag IntersectionObserver: row gets bigger + glows behind cards when centered in view
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return undefined;
 
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     if (reduceMotion) {
-      section.style.setProperty("--row-scroll-scale", "1");
-      section.style.setProperty("--row-scroll-glow", "0.55");
+      setIsInFocus(true);
       return undefined;
     }
 
-    let rafId = 0;
     let hasEntered = false;
-
-    const updateScrollGlow = () => {
-      rafId = 0;
-      const rect = section.getBoundingClientRect();
-      const vh = window.innerHeight || 900;
-      const rawProgress = (vh - rect.top) / (vh + Math.max(rect.height, 1));
-      const p = Math.max(0, Math.min(1, rawProgress));
-      // Bell curve peaking when row sits in the middle of the viewport
-      const focus = Math.sin(p * Math.PI);
-      const scale = 0.92 + focus * 0.13; // 0.92 at edges -> 1.05 centered
-      const glow = Math.pow(focus, 0.9);
-
-      section.style.setProperty("--row-scroll-scale", scale.toFixed(4));
-      section.style.setProperty("--row-scroll-glow", glow.toFixed(3));
-    };
-
-    const scheduleUpdate = () => {
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(updateScrollGlow);
-      }
-    };
-
-    const io =
+    const focusObserver =
       typeof IntersectionObserver !== "undefined"
         ? new IntersectionObserver(
             (entries) => {
-              if (!hasEntered && entries.some((e) => e.isIntersecting)) {
+              const active = entries.some((e) => e.isIntersecting);
+              setIsInFocus(active);
+              if (active && !hasEntered) {
                 hasEntered = true;
-                const visibleCards = trackRef.current?.querySelectorAll(".movie-row-item");
-                if (visibleCards && visibleCards.length > 0) {
-                  const firstBatch = Array.from(visibleCards).slice(0, 8);
-                  animate(firstBatch, {
-                    opacity: [0.25, 1],
-                    translateY: [24, 0],
-                    delay: stagger(38),
-                    duration: 540,
+                const firstBatch = trackRef.current?.querySelectorAll(".movie-row-item");
+                if (firstBatch && firstBatch.length > 0) {
+                  animate(Array.from(firstBatch).slice(0, 8), {
+                    opacity: [0.35, 1],
+                    translateY: [16, 0],
+                    delay: stagger(32),
+                    duration: 440,
                     ease: "outCubic",
                   });
                 }
               }
             },
-            { threshold: 0.08 }
+            { rootMargin: "-14% 0px -14% 0px", threshold: 0.05 }
           )
         : null;
 
-    if (io) io.observe(section);
-    updateScrollGlow();
-
-    if (lenis) {
-      lenis.on("scroll", scheduleUpdate);
+    if (focusObserver) {
+      focusObserver.observe(section);
+    } else {
+      setIsInFocus(true);
     }
-    window.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleUpdate, { passive: true });
 
     return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
-      io?.disconnect();
-      if (lenis) {
-        lenis.off("scroll", scheduleUpdate);
-      }
-      window.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", scheduleUpdate);
+      focusObserver?.disconnect();
     };
-  }, [loopCards.length, lenis]);
+  }, [loopCards.length]);
 
-  // Anime.js unlimited horizontal auto-movement (20 cards repeating seamlessly)
+  // Anime.js unlimited 20-card horizontal loop (runs only while row is near viewport)
   useEffect(() => {
     const section = sectionRef.current;
     const track = trackRef.current;
@@ -144,7 +110,6 @@ function MovieRow({
       const halfWidth = track.scrollWidth / 2;
       if (!halfWidth || halfWidth < 120) return;
 
-      // Calm cinematic drift (~38px/s for standard rows, ~34px/s for Top 10)
       const speed = isTop10 ? 34 : 40;
       const durationMs = Math.max(18000, Math.round((halfWidth / speed) * 1000));
 
@@ -178,7 +143,7 @@ function MovieRow({
               isInViewRef.current = visible;
               syncPlayState();
             },
-            { rootMargin: "120px 0px 120px 0px", threshold: 0.01 }
+            { rootMargin: "80px 0px 80px 0px", threshold: 0.01 }
           )
         : null;
 
@@ -198,19 +163,17 @@ function MovieRow({
     };
   }, [shouldAutoLoop, loopCards, isTop10]);
 
-  const setPausedState = (paused) => {
-    isPausedByUserRef.current = paused;
-    setIsUserPaused(paused);
+  const handleCardHoverChange = useCallback((hovering) => {
+    isPausedByUserRef.current = hovering;
     const anim = loopAnimRef.current;
     if (!anim) return;
-    if (paused) {
+    if (hovering) {
       anim.pause();
     } else if (isInViewRef.current) {
       anim.play();
     }
-  };
+  }, []);
 
-  // Manual scroll arrows advance/rewind the Anime.js track or native row
   const scrollRow = (direction) => {
     const anim = loopAnimRef.current;
     if (anim && shouldAutoLoop && anim.duration > 0) {
@@ -230,7 +193,6 @@ function MovieRow({
     });
   };
 
-  // Check whether a movie is already in the watchlist
   const isMovieSaved = (movie) => {
     return watchlist.some(
       (savedId) => savedId === movie.id || savedId?.id === movie.id
@@ -244,11 +206,11 @@ function MovieRow({
   return (
     <section
       ref={sectionRef}
-      className={`movie-section ${isTop10 ? "movie-section-top10" : ""}`}
+      className={`movie-section ${isTop10 ? "movie-section-top10" : ""} ${isInFocus ? "is-in-focus" : ""}`}
       id={id}
       aria-label={title}
     >
-      {/* Ambient Scroll Light Glow Behind Cards */}
+      {/* Lightweight single ambient glow behind cards when row is centered */}
       <div className="movie-row-scroll-glow" aria-hidden="true" />
 
       {/* Section Heading */}
@@ -260,9 +222,7 @@ function MovieRow({
           </div>
 
           {showCount && (
-            <span className="movie-section-count">
-              {loopCards.length} titles
-            </span>
+            <span className="movie-section-count">{loopCards.length} titles</span>
           )}
         </div>
 
@@ -290,22 +250,12 @@ function MovieRow({
         </div>
       </div>
 
-      {/* Horizontal Movie Collection (auto-moving 20-card loop + scroll zoom) */}
+      {/* Horizontal Movie Collection — pauses ONLY when cursor is directly on a poster */}
       <div
-        className={`movie-row ${isTop10 ? "movie-row-top10" : ""} ${shouldAutoLoop ? "movie-row-autoloop" : ""} ${isUserPaused ? "is-paused" : ""}`}
+        className={`movie-row ${isTop10 ? "movie-row-top10" : ""} ${shouldAutoLoop ? "movie-row-autoloop" : ""}`}
         ref={rowRef}
         role="list"
         aria-label={`${title} movies`}
-        onMouseEnter={() => setPausedState(true)}
-        onMouseLeave={() => setPausedState(false)}
-        onFocusCapture={() => setPausedState(true)}
-        onBlurCapture={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget)) {
-            setPausedState(false);
-          }
-        }}
-        onTouchStart={() => setPausedState(true)}
-        onTouchEnd={() => setPausedState(false)}
       >
         <div
           className={`movie-row-track ${shouldAutoLoop ? "is-looping" : ""}`}
@@ -329,6 +279,7 @@ function MovieRow({
                   onToggleWatchlist={onToggleWatchlist}
                   rank={isTop10 ? logicalIndex + 1 : undefined}
                   prioritizeImage={(prioritize || isTop10) && !isClone && logicalIndex < 6}
+                  onCardHoverChange={shouldAutoLoop ? handleCardHoverChange : undefined}
                 />
               </div>
             );

@@ -936,16 +936,22 @@ function getCleanMovieSynopsis(movie, genres = []) {
       const y = window.scrollY || 0;
       const vh = window.innerHeight || 900;
       const progress = Math.min(Math.max(y / (vh * 0.65), 0), 1);
+      const heroPassed = y >= vh * 0.92;
+      if (heroPassed) {
+        el.setAttribute("data-hero-hidden", "true");
+      } else {
+        el.removeAttribute("data-hero-hidden");
+      }
       if (progress === lastProgress) return;
       lastProgress = progress;
 
-      const quantizedBlur = (Math.round(progress * 48) / 2).toFixed(1);
+      const quantizedBlur = Math.round(progress * 20);
       el.style.setProperty("--scroll-blur", `${quantizedBlur}px`);
-      el.style.setProperty("--scroll-brightness", `${(1 - progress * 0.56).toFixed(3)}`);
-      el.style.setProperty("--scroll-scale", `${(1 + progress * 0.065).toFixed(4)}`);
-      el.style.setProperty("--scroll-veil", `${(progress * 0.56).toFixed(3)}`);
-      el.style.setProperty("--hero-shift", `${(-progress * 30).toFixed(1)}px`);
-      el.style.setProperty("--hero-fade", `${(1 - progress * 0.72).toFixed(3)}`);
+      el.style.setProperty("--scroll-brightness", `${(1 - progress * 0.54).toFixed(2)}`);
+      el.style.setProperty("--scroll-scale", `${(1 + progress * 0.05).toFixed(3)}`);
+      el.style.setProperty("--scroll-veil", `${(progress * 0.65).toFixed(2)}`);
+      el.style.setProperty("--hero-shift", `${(-progress * 28).toFixed(1)}px`);
+      el.style.setProperty("--hero-fade", `${(1 - progress * 0.72).toFixed(2)}`);
     };
 
     const onScroll = () => {

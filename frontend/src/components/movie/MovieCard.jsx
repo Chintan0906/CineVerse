@@ -14,10 +14,13 @@ function getCardPosterUrl(movie) {
   const raw = movie?.backdrop || movie?.still || movie?.poster || "";
   if (!raw || typeof raw !== "string") return "";
   if (raw.includes("image.tmdb.org/t/p/original/")) {
-    return raw.replace("/t/p/original/", "/t/p/w780/");
+    return raw.replace("/t/p/original/", "/t/p/w500/");
   }
   if (raw.includes("image.tmdb.org/t/p/w1280/")) {
-    return raw.replace("/t/p/w1280/", "/t/p/w780/");
+    return raw.replace("/t/p/w1280/", "/t/p/w500/");
+  }
+  if (raw.includes("image.tmdb.org/t/p/w780/")) {
+    return raw.replace("/t/p/w780/", "/t/p/w500/");
   }
   return raw;
 }
@@ -39,6 +42,7 @@ function MovieCard({
   onToggleWatchlist,
   rank,
   prioritizeImage = false,
+  onCardHoverChange,
 }) {
   const [imageStage, setImageStage] = useState(0); // 0: backdrop, 1: poster fallback, 2: text fallback
   const prefetchTimerRef = useRef(null);
@@ -130,9 +134,12 @@ function MovieCard({
         tabIndex={0}
         aria-label={`View details for ${movie.title}`}
       >
-        <span className="movie-card-scroll-light" aria-hidden="true" />
         {/* Widescreen Rectangular Movie Backdrop Poster */}
-        <div className="movie-poster">
+        <div
+          className="movie-poster"
+          onMouseEnter={() => onCardHoverChange?.(true)}
+          onMouseLeave={() => onCardHoverChange?.(false)}
+        >
           {activeSrc ? (
             <img
               src={activeSrc}
