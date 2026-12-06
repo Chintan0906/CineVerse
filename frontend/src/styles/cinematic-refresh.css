@@ -193,12 +193,39 @@ body {
 }
 
 .movie-section {
+  position: relative;
   margin-bottom: clamp(30px, 4vw, 54px) !important;
   padding-inline: clamp(18px, 4.1vw, 66px) !important;
   scroll-margin-top: 92px;
+  --row-scroll-scale: 1;
+  --row-scroll-glow: 0.35;
+}
+
+/* Soft ambient cinema glow behind movie cards driven by Anime.js onScroll */
+.movie-row-scroll-glow {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: min(92vw, 1320px);
+  height: 300px;
+  transform: translate3d(-50%, -50%, 0) scale(calc(0.88 + var(--row-scroll-glow, 0.35) * 0.22));
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(117, 227, 205, 0.24) 0%,
+    rgba(168, 255, 235, 0.12) 34%,
+    rgba(255, 255, 255, 0.04) 56%,
+    transparent 74%
+  );
+  opacity: calc(var(--row-scroll-glow, 0.35));
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, opacity;
 }
 
 .movie-section-header {
+  position: relative;
+  z-index: 2;
   margin-bottom: 16px !important;
 }
 
@@ -224,8 +251,10 @@ body {
 }
 
 .movie-row {
-  gap: clamp(12px, 1.35vw, 20px) !important;
-  padding: 4px 3px 20px !important;
+  position: relative;
+  z-index: 2;
+  gap: 0 !important;
+  padding: 10px 3px 22px !important;
   overflow-x: auto !important;
   overflow-y: hidden !important;
   overscroll-behavior-x: contain;
@@ -234,37 +263,73 @@ body {
   scroll-snap-type: none !important;
 }
 
+.movie-row.movie-row-autoloop {
+  overflow-x: hidden !important;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 1.2%, #000 98.8%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 1.2%, #000 98.8%, transparent 100%);
+}
+
+.movie-row-track {
+  display: flex;
+  align-items: flex-start;
+  width: max-content;
+  gap: 0;
+  will-change: transform;
+}
+
 .movie-row-item {
-  flex: 0 0 clamp(138px, 13.2vw, 194px) !important;
+  flex: 0 0 clamp(236px, 20.5vw, 306px) !important;
+  margin-right: clamp(14px, 1.4vw, 22px);
 }
 
 .movie-card-wrapper {
+  position: relative;
   width: 100% !important;
+  transform: scale(var(--row-scroll-scale, 1));
+  transform-origin: center center;
+  will-change: transform;
 }
 
 .movie-card {
+  position: relative;
   width: 100% !important;
   flex: 1 1 auto !important;
   border-radius: 12px !important;
   transform-origin: center bottom;
-  transition: transform 240ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 240ms ease !important;
+  transition: transform 240ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 240ms ease !important;
+}
+
+/* Luminous behind-card light glow illuminated on scroll */
+.movie-card-scroll-light {
+  position: absolute;
+  inset: -18px -14px 22px;
+  z-index: 0;
+  border-radius: 22px;
+  background: radial-gradient(
+    ellipse at 50% 52%,
+    rgba(117, 227, 205, 0.44) 0%,
+    rgba(168, 255, 235, 0.2) 44%,
+    transparent 74%
+  );
+  opacity: calc(var(--row-scroll-glow, 0.35));
+  transform: scale(calc(0.9 + var(--row-scroll-glow, 0.35) * 0.16));
+  pointer-events: none;
+  will-change: opacity, transform;
 }
 
 /* =====================================================
-   TOP 10 TRENDING ROW — UNIFIED CARD SIZE WITH ALL ROWS
-   Cards in Top 10 match standard card size identically
+   TOP 10 TRENDING ROW — 16:9 WIDESCREEN CARDS + RANK NUMBERS
 ===================================================== */
 .movie-row.movie-row-top10 {
   padding-top: 18px !important;
-  padding-bottom: 22px !important;
-  overflow-x: auto !important;
+  padding-bottom: 24px !important;
   overflow-y: hidden !important;
   overscroll-behavior-x: contain;
   overscroll-behavior-y: auto;
 }
 
 .movie-row-item.movie-row-item-top10 {
-  flex: 0 0 calc(clamp(138px, 13.2vw, 194px) + clamp(46px, 4.2vw, 62px)) !important;
+  flex: 0 0 calc(clamp(236px, 20.5vw, 306px) + clamp(42px, 3.8vw, 58px)) !important;
   min-width: 0 !important;
 }
 
@@ -279,9 +344,9 @@ body {
 }
 
 .movie-card.top10-card {
-  width: clamp(138px, 13.2vw, 194px) !important;
-  max-width: clamp(138px, 13.2vw, 194px) !important;
-  flex: 0 0 clamp(138px, 13.2vw, 194px) !important;
+  width: clamp(236px, 20.5vw, 306px) !important;
+  max-width: clamp(236px, 20.5vw, 306px) !important;
+  flex: 0 0 clamp(236px, 20.5vw, 306px) !important;
   margin-left: 0 !important;
   margin-right: 0 !important;
   z-index: 3 !important;
@@ -289,15 +354,15 @@ body {
 
 .netflix-rank-number {
   position: absolute !important;
-  left: clamp(-12px, -1vw, -6px) !important;
-  bottom: clamp(48px, 4.2vw, 56px) !important;
-  font-size: clamp(170px, 15vw, 215px) !important;
+  left: clamp(-10px, -0.8vw, -4px) !important;
+  bottom: clamp(46px, 3.6vw, 54px) !important;
+  font-size: clamp(118px, 10.2vw, 152px) !important;
   font-weight: 950 !important;
-  line-height: 0.72 !important;
+  line-height: 0.74 !important;
   font-family: "Impact", "Arial Black", -apple-system, sans-serif !important;
   color: #08090d !important;
-  -webkit-text-stroke: 4.5px rgba(255, 255, 255, 0.4) !important;
-  letter-spacing: -16px !important;
+  -webkit-text-stroke: 4px rgba(255, 255, 255, 0.44) !important;
+  letter-spacing: -12px !important;
   z-index: 2 !important;
   user-select: none !important;
   pointer-events: none !important;
@@ -306,29 +371,30 @@ body {
 }
 
 .netflix-rank-number[aria-label="Rank 10"] {
-  letter-spacing: -24px !important;
-  left: clamp(-18px, -1.5vw, -12px) !important;
+  letter-spacing: -18px !important;
+  left: clamp(-16px, -1.3vw, -10px) !important;
 }
 
 .movie-card-wrapper.top10-wrapper:hover .netflix-rank-number {
-  -webkit-text-stroke: 4.5px #ffffff !important;
-  color: rgba(255, 255, 255, 0.15) !important;
+  -webkit-text-stroke: 4px #ffffff !important;
+  color: rgba(255, 255, 255, 0.16) !important;
   text-shadow: 0 0 20px rgba(255, 255, 255, 0.35) !important;
   transform: scale(1.06) translateY(-4px) !important;
 }
 
 .movie-card:hover {
   z-index: 5;
-  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.48));
-  transform: translateY(-7px) scale(1.035) !important;
+  transform: translateY(-5px) scale(1.035) !important;
 }
 
 .movie-poster {
-  aspect-ratio: 2 / 3 !important;
-  border: 1px solid rgba(215, 240, 236, 0.11) !important;
-  border-radius: 11px !important;
+  position: relative;
+  z-index: 1;
+  aspect-ratio: 16 / 9 !important;
+  border: 1px solid rgba(215, 240, 236, 0.14) !important;
+  border-radius: 12px !important;
   background: #11191d !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), 0 0 calc(26px * var(--row-scroll-glow, 0.25)) rgba(117, 227, 205, calc(var(--row-scroll-glow, 0.25) * 0.24)) !important;
 }
 
 .movie-poster img {
@@ -657,23 +723,23 @@ input,
   }
 
   .movie-row-item {
-    flex-basis: clamp(132px, 22vw, 176px) !important;
+    flex-basis: clamp(216px, 34vw, 276px) !important;
   }
 
   .movie-row-item.movie-row-item-top10 {
-    flex: 0 0 calc(clamp(132px, 22vw, 176px) + clamp(38px, 5vw, 52px)) !important;
+    flex: 0 0 calc(clamp(216px, 34vw, 276px) + clamp(36px, 5vw, 48px)) !important;
   }
 
   .movie-card.top10-card {
-    width: clamp(132px, 22vw, 176px) !important;
-    max-width: clamp(132px, 22vw, 176px) !important;
-    flex: 0 0 clamp(132px, 22vw, 176px) !important;
+    width: clamp(216px, 34vw, 276px) !important;
+    max-width: clamp(216px, 34vw, 276px) !important;
+    flex: 0 0 clamp(216px, 34vw, 276px) !important;
   }
 
   .netflix-rank-number {
-    font-size: clamp(140px, 17vw, 175px) !important;
+    font-size: clamp(104px, 14vw, 134px) !important;
     bottom: clamp(44px, 4vw, 50px) !important;
-    letter-spacing: -13px !important;
+    letter-spacing: -10px !important;
     left: -8px !important;
   }
 
@@ -1100,27 +1166,36 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
 }
 
 .movie-card .card-overlay {
-  padding: 14px !important;
+  padding: 12px 14px !important;
   background: linear-gradient(
     to top,
     rgba(5, 10, 12, 0.98) 0%,
-    rgba(5, 10, 12, 0.88) 36%,
-    rgba(5, 10, 12, 0.28) 70%,
+    rgba(5, 10, 12, 0.88) 42%,
+    rgba(5, 10, 12, 0.28) 76%,
     transparent 100%
   ) !important;
+}
+
+.movie-card .overlay-top-row {
+  margin-bottom: 6px !important;
+}
+
+.movie-card .card-play-button:not(.resume) {
+  width: 34px !important;
+  height: 34px !important;
 }
 
 .movie-card .card-overlay-title {
   display: -webkit-box;
   overflow: hidden;
-  margin: 0 0 7px !important;
+  margin: 0 0 4px !important;
   color: #f4fbf9 !important;
   font-size: clamp(13px, 1vw, 15px) !important;
   font-weight: 760 !important;
-  line-height: 1.25 !important;
+  line-height: 1.2 !important;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
 }
 
 .movie-card .overlay-rating,
@@ -1653,32 +1728,32 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
   }
 
   .movie-row-item.movie-row-item-top10 {
-    flex: 0 0 calc(clamp(124px, 37vw, 158px) + clamp(30px, 8vw, 42px)) !important;
+    flex: 0 0 calc(clamp(196px, 56vw, 240px) + clamp(28px, 7vw, 38px)) !important;
     scroll-snap-align: start !important;
   }
 
   .movie-card.top10-card {
-    width: clamp(124px, 37vw, 158px) !important;
-    max-width: clamp(124px, 37vw, 158px) !important;
-    flex: 0 0 clamp(124px, 37vw, 158px) !important;
+    width: clamp(196px, 56vw, 240px) !important;
+    max-width: clamp(196px, 56vw, 240px) !important;
+    flex: 0 0 clamp(196px, 56vw, 240px) !important;
     margin-left: 0 !important;
   }
 
   .netflix-rank-number {
-    font-size: clamp(118px, 26vw, 145px) !important;
+    font-size: clamp(92px, 20vw, 114px) !important;
     line-height: 0.8 !important;
-    letter-spacing: -10px !important;
+    letter-spacing: -9px !important;
     left: -6px !important;
-    bottom: 38px !important;
+    bottom: 40px !important;
   }
 
   .netflix-rank-number[aria-label="Rank 10"] {
-    letter-spacing: -15px !important;
+    letter-spacing: -13px !important;
     left: -10px !important;
   }
 
   .movie-row-item {
-    flex: 0 0 124px !important;
+    flex: 0 0 clamp(196px, 56vw, 240px) !important;
     scroll-snap-align: start !important;
   }
 
@@ -5631,6 +5706,16 @@ header.navbar:hover {
     transform: none !important;
     transition: none !important;
   }
+
+  .movie-card-wrapper {
+    transform: none !important;
+  }
+
+  .movie-row.movie-row-autoloop {
+    overflow-x: auto !important;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
 }
 
 /* ==========================================================================
@@ -7140,7 +7225,7 @@ button:not(.indicator):not(.movie-card-trigger):not(:disabled):active,
 
 .catalog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: 26px 20px;
   width: 100%;
   max-width: 1600px;

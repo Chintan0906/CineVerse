@@ -10,12 +10,25 @@ import {
 import { useToast } from "../../context/ToastContext";
 import { prefetchMediaDetails } from "../../services/movieService";
 
-function getCardPosterUrl(poster) {
-  if (!poster || typeof poster !== "string") return "";
-  if (poster.includes("image.tmdb.org/t/p/w500/")) {
-    return poster.replace("/t/p/w500/", "/t/p/w342/");
+function getCardPosterUrl(movie) {
+  const raw = movie?.backdrop || movie?.still || movie?.poster || "";
+  if (!raw || typeof raw !== "string") return "";
+  if (raw.includes("image.tmdb.org/t/p/original/")) {
+    return raw.replace("/t/p/original/", "/t/p/w780/");
   }
-  return poster;
+  if (raw.includes("image.tmdb.org/t/p/w1280/")) {
+    return raw.replace("/t/p/w1280/", "/t/p/w780/");
+  }
+  return raw;
+}
+
+function getCardFallbackPosterUrl(movie) {
+  const raw = movie?.poster || "";
+  if (!raw || typeof raw !== "string") return "";
+  if (raw.includes("image.tmdb.org/t/p/w500/")) {
+    return raw.replace("/t/p/w500/", "/t/p/w342/");
+  }
+  return raw;
 }
 
 function MovieCard({
@@ -27,9 +40,13 @@ function MovieCard({
   rank,
   prioritizeImage = false,
 }) {
-  const [imageError, setImageError] = useState(false);
+  const [imageStage, setImageStage] = useState(0); // 0: backdrop, 1: poster fallback, 2: text fallback
   const prefetchTimerRef = useRef(null);
   const { showToast } = useToast();
+
+  const primarySrc = getCardPosterUrl(movie);
+  const fallbackSrc = getCardFallbackPosterUrl(movie);
+  const activeSrc = imageStage === 0 ? (primarySrc || fallbackSrc) : imageStage === 1 ? fallbackSrc : "";
 
   const schedulePrefetch = () => {
     if (!movie?.id && !movie?.tmdbId) return;
@@ -113,16 +130,23 @@ function MovieCard({
         tabIndex={0}
         aria-label={`View details for ${movie.title}`}
       >
-        {/* Movie Poster */}
+        <span className="movie-card-scroll-light" aria-hidden="true" />
+        {/* Widescreen Rectangular Movie Backdrop Poster */}
         <div className="movie-poster">
-          {!imageError && movie.poster ? (
+          {activeSrc ? (
             <img
-              src={getCardPosterUrl(movie.poster)}
+              src={activeSrc}
               alt={`${movie.title} poster`}
               loading={prioritizeImage ? "eager" : "lazy"}
               decoding="async"
               fetchPriority={prioritizeImage ? "high" : "auto"}
-              onError={() => setImageError(true)}
+              onError={() => {
+                if (imageStage === 0 && fallbackSrc && fallbackSrc !== primarySrc) {
+                  setImageStage(1);
+                } else {
+                  setImageStage(2);
+                }
+              }}
             />
           ) : (
             <div className="poster-fallback">
