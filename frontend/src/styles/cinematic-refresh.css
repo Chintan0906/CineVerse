@@ -7402,3 +7402,17 @@ body::-webkit-scrollbar,
   width: 0 !important;
   height: 0 !important;
 }
+
+/* Disable native smooth scroll so Lenis controls momentum interpolation cleanly,
+   and use overflow-x: clip so position: sticky works properly across all pages */
+html,
+body {
+  scroll-behavior: auto !important;
+  overflow-x: clip !important;
+}
+
+/* Allow pointer interactions inside active stream/trailer iframes even while Lenis is smooth-scrolling */
+.lenis.lenis-smooth .player-overlay iframe,
+.lenis.lenis-smooth .cine-stream-iframe {
+  pointer-events: auto !important;
+}
