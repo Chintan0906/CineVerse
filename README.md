@@ -1,6 +1,9 @@
 # CineVerse 🎬
 > Beyond Entertainment — A modern, high-performance Netflix-inspired streaming web platform.
 
+🌐 **Live Website:** [https://cine-verse-teal-iota.vercel.app/](https://cine-verse-teal-iota.vercel.app/)
+
+[![Live Demo](https://img.shields.io/badge/Live-CineVerse-teal.svg?style=flat&logo=vercel)](https://cine-verse-teal-iota.vercel.app/)
 [![React](https://img.shields.io/badge/React-18-blue.svg?logo=react)](https://reactjs.org/)
 [![Vite](https://img.shields.io/badge/Vite-5-purple.svg?logo=vite)](https://vitejs.dev/)
 [![Node.js](https://img.shields.io/badge/Node.js-Express-green.svg?logo=node.js)](https://nodejs.org/)
@@ -69,6 +72,7 @@ The frontend will start on `http://localhost:5173`.
 
 ## 🌐 Deployment
 
+- **Live URL:** [https://cine-verse-teal-iota.vercel.app/](https://cine-verse-teal-iota.vercel.app/)
 - **Frontend**: One-click deploy on [Vercel](https://vercel.com) (Root directory: `frontend`).
 - **Backend**: Free deploy on [Render](https://render.com) or [Koyeb](https://koyeb.com) (Root directory: `backend`).
 
