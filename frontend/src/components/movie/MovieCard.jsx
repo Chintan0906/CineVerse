@@ -42,7 +42,6 @@ function MovieCard({
   onToggleWatchlist,
   rank,
   prioritizeImage = false,
-  onCardHoverChange,
 }) {
   const [imageStage, setImageStage] = useState(0); // 0: backdrop, 1: poster fallback, 2: text fallback
   const prefetchTimerRef = useRef(null);
@@ -109,10 +108,6 @@ function MovieCard({
     }
   };
 
-  // Match score calculation
-  const ratingNum = parseFloat(movie.rating) || 7.5;
-  const matchPercent = Math.min(99, Math.max(85, Math.round(ratingNum * 8 + 24)));
-
   return (
     <div className={`movie-card-wrapper ${rank ? "top10-wrapper" : ""}`}>
       {/* Netflix Top 10 Giant Rank Number */}
@@ -135,11 +130,7 @@ function MovieCard({
         aria-label={`View details for ${movie.title}`}
       >
         {/* Widescreen Rectangular Movie Backdrop Poster */}
-        <div
-          className="movie-poster"
-          onMouseEnter={() => onCardHoverChange?.(true)}
-          onMouseLeave={() => onCardHoverChange?.(false)}
-        >
+        <div className="movie-poster">
           {activeSrc ? (
             <img
               src={activeSrc}
@@ -217,7 +208,7 @@ function MovieCard({
             )}
           </button>
 
-          {/* Hover Overlay */}
+          {/* Hover Overlay — Play Button & Title only */}
           <div className="card-overlay">
             <div className="card-overlay-content">
               <div className="overlay-top-row">
@@ -235,40 +226,9 @@ function MovieCard({
                   <Play size={18} fill="currentColor" />
                   {hasResumePoint && <span>Resume {resumeTimestamp}</span>}
                 </button>
-
               </div>
 
               <h3 className="card-overlay-title">{movie.title}</h3>
-
-              <div className="card-overlay-meta">
-                <span className="match-score">{matchPercent}% Match</span>
-                <span className="quality-pill">HD</span>
-                {isTv && (movie.season || movie.episode) ? (
-                  <span className="quality-pill" style={{ color: "#ffffff", borderColor: "rgba(255, 255, 255, 0.45)" }}>
-                    S{movie.season || 1}:E{movie.episode || 1}
-                  </span>
-                ) : (
-                  movie.year && <span>{movie.year}</span>
-                )}
-                {movie.rating && (
-                  <span className="overlay-rating">
-                    <Star size={12} fill="currentColor" aria-hidden="true" />
-                    {movie.rating}
-                  </span>
-                )}
-                {movie.duration && (
-                  <span className="overlay-duration">
-                    <Clock3 size={12} aria-hidden="true" />
-                    {movie.duration}
-                  </span>
-                )}
-              </div>
-
-              {movie.genre && (
-                <div className="card-overlay-genres">
-                  <span>{movie.genre}</span>
-                </div>
-              )}
             </div>
           </div>
         </div>

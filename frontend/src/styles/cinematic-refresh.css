@@ -256,7 +256,9 @@ body {
 .movie-row {
   position: relative;
   z-index: 2;
-  gap: 0 !important;
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(14px, 1.4vw, 22px) !important;
   padding: 10px 3px 22px !important;
   overflow-x: auto !important;
   overflow-y: hidden !important;
@@ -273,23 +275,8 @@ body {
   transform: scale(1.015);
 }
 
-.movie-row.movie-row-autoloop {
-  overflow-x: hidden !important;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 1.2%, #000 98.8%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 1.2%, #000 98.8%, transparent 100%);
-}
-
-.movie-row-track {
-  display: flex;
-  align-items: flex-start;
-  width: max-content;
-  gap: 0;
-  will-change: transform;
-}
-
 .movie-row-item {
   flex: 0 0 clamp(236px, 20.5vw, 306px) !important;
-  margin-right: clamp(14px, 1.4vw, 22px);
   contain: layout style;
 }
 
@@ -1138,6 +1125,15 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
 
 .movie-card-info {
   transition: opacity 150ms ease, transform 220ms ease !important;
+}
+
+.movie-card:hover .movie-card-badges,
+.movie-card:focus-visible .movie-card-badges,
+.movie-card:focus-within .movie-card-badges,
+.movie-card:hover .watchlist-button,
+.movie-card:focus-visible .watchlist-button {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 .movie-card:hover .movie-card-info,
