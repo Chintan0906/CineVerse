@@ -10,28 +10,12 @@ import {
 import { useToast } from "../../context/ToastContext";
 import { prefetchMediaDetails } from "../../services/movieService";
 
-function getCardPosterUrl(movie) {
-  const raw = movie?.backdrop || movie?.still || movie?.poster || "";
-  if (!raw || typeof raw !== "string") return "";
-  if (raw.includes("image.tmdb.org/t/p/original/")) {
-    return raw.replace("/t/p/original/", "/t/p/w500/");
+function getCardPosterUrl(poster) {
+  if (!poster || typeof poster !== "string") return "";
+  if (poster.includes("image.tmdb.org/t/p/w500/")) {
+    return poster.replace("/t/p/w500/", "/t/p/w342/");
   }
-  if (raw.includes("image.tmdb.org/t/p/w1280/")) {
-    return raw.replace("/t/p/w1280/", "/t/p/w500/");
-  }
-  if (raw.includes("image.tmdb.org/t/p/w780/")) {
-    return raw.replace("/t/p/w780/", "/t/p/w500/");
-  }
-  return raw;
-}
-
-function getCardFallbackPosterUrl(movie) {
-  const raw = movie?.poster || "";
-  if (!raw || typeof raw !== "string") return "";
-  if (raw.includes("image.tmdb.org/t/p/w500/")) {
-    return raw.replace("/t/p/w500/", "/t/p/w342/");
-  }
-  return raw;
+  return poster;
 }
 
 function MovieCard({
@@ -43,20 +27,16 @@ function MovieCard({
   rank,
   prioritizeImage = false,
 }) {
-  const [imageStage, setImageStage] = useState(0); // 0: backdrop, 1: poster fallback, 2: text fallback
+  const [imageError, setImageError] = useState(false);
   const prefetchTimerRef = useRef(null);
   const { showToast } = useToast();
-
-  const primarySrc = getCardPosterUrl(movie);
-  const fallbackSrc = getCardFallbackPosterUrl(movie);
-  const activeSrc = imageStage === 0 ? (primarySrc || fallbackSrc) : imageStage === 1 ? fallbackSrc : "";
 
   const schedulePrefetch = () => {
     if (!movie?.id && !movie?.tmdbId) return;
     if (prefetchTimerRef.current) clearTimeout(prefetchTimerRef.current);
     prefetchTimerRef.current = setTimeout(() => {
       prefetchMediaDetails(movie);
-    }, 240);
+    }, 65);
   };
 
   const cancelPrefetch = () => {
@@ -108,6 +88,10 @@ function MovieCard({
     }
   };
 
+  // Match score calculation
+  const ratingNum = parseFloat(movie.rating) || 7.5;
+  const matchPercent = Math.min(99, Math.max(85, Math.round(ratingNum * 8 + 24)));
+
   return (
     <div className={`movie-card-wrapper ${rank ? "top10-wrapper" : ""}`}>
       {/* Netflix Top 10 Giant Rank Number */}
@@ -129,22 +113,16 @@ function MovieCard({
         tabIndex={0}
         aria-label={`View details for ${movie.title}`}
       >
-        {/* Widescreen Rectangular Movie Backdrop Poster */}
+        {/* Movie Poster */}
         <div className="movie-poster">
-          {activeSrc ? (
+          {!imageError && movie.poster ? (
             <img
-              src={activeSrc}
+              src={getCardPosterUrl(movie.poster)}
               alt={`${movie.title} poster`}
               loading={prioritizeImage ? "eager" : "lazy"}
               decoding="async"
               fetchPriority={prioritizeImage ? "high" : "auto"}
-              onError={() => {
-                if (imageStage === 0 && fallbackSrc && fallbackSrc !== primarySrc) {
-                  setImageStage(1);
-                } else {
-                  setImageStage(2);
-                }
-              }}
+              onError={() => setImageError(true)}
             />
           ) : (
             <div className="poster-fallback">
@@ -208,7 +186,7 @@ function MovieCard({
             )}
           </button>
 
-          {/* Hover Overlay — Play Button & Title only */}
+          {/* Hover Overlay */}
           <div className="card-overlay">
             <div className="card-overlay-content">
               <div className="overlay-top-row">
@@ -226,9 +204,40 @@ function MovieCard({
                   <Play size={18} fill="currentColor" />
                   {hasResumePoint && <span>Resume {resumeTimestamp}</span>}
                 </button>
+
               </div>
 
               <h3 className="card-overlay-title">{movie.title}</h3>
+
+              <div className="card-overlay-meta">
+                <span className="match-score">{matchPercent}% Match</span>
+                <span className="quality-pill">HD</span>
+                {isTv && (movie.season || movie.episode) ? (
+                  <span className="quality-pill" style={{ color: "#ffffff", borderColor: "rgba(255, 255, 255, 0.45)" }}>
+                    S{movie.season || 1}:E{movie.episode || 1}
+                  </span>
+                ) : (
+                  movie.year && <span>{movie.year}</span>
+                )}
+                {movie.rating && (
+                  <span className="overlay-rating">
+                    <Star size={12} fill="currentColor" aria-hidden="true" />
+                    {movie.rating}
+                  </span>
+                )}
+                {movie.duration && (
+                  <span className="overlay-duration">
+                    <Clock3 size={12} aria-hidden="true" />
+                    {movie.duration}
+                  </span>
+                )}
+              </div>
+
+              {movie.genre && (
+                <div className="card-overlay-genres">
+                  <span>{movie.genre}</span>
+                </div>
+              )}
             </div>
           </div>
         </div>

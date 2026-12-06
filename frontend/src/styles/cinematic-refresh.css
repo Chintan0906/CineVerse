@@ -193,42 +193,12 @@ body {
 }
 
 .movie-section {
-  position: relative;
   margin-bottom: clamp(30px, 4vw, 54px) !important;
   padding-inline: clamp(18px, 4.1vw, 66px) !important;
   scroll-margin-top: 92px;
 }
 
-/* Lightweight single ambient cinema glow behind active centered row */
-.movie-row-scroll-glow {
-  position: absolute;
-  left: 50%;
-  top: 56%;
-  width: min(92vw, 1320px);
-  height: 290px;
-  transform: translate3d(-50%, -50%, 0) scale(0.92);
-  border-radius: 999px;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(117, 227, 205, 0.2) 0%,
-    rgba(168, 255, 235, 0.09) 34%,
-    rgba(255, 255, 255, 0.03) 56%,
-    transparent 74%
-  );
-  opacity: 0.15;
-  transition: opacity 420ms ease, transform 440ms cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.movie-section.is-in-focus .movie-row-scroll-glow {
-  opacity: 0.92;
-  transform: translate3d(-50%, -50%, 0) scale(1.06);
-}
-
 .movie-section-header {
-  position: relative;
-  z-index: 2;
   margin-bottom: 16px !important;
 }
 
@@ -254,12 +224,8 @@ body {
 }
 
 .movie-row {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: flex-start;
-  gap: clamp(14px, 1.4vw, 22px) !important;
-  padding: 10px 3px 22px !important;
+  gap: clamp(12px, 1.35vw, 20px) !important;
+  padding: 4px 3px 20px !important;
   overflow-x: auto !important;
   overflow-y: hidden !important;
   overscroll-behavior-x: contain;
@@ -268,47 +234,42 @@ body {
   scroll-snap-type: none !important;
 }
 
-.movie-section.is-in-focus .movie-row {
-  transform: none;
-}
-
 /* Disable card hover hit-testing while scrolling so rows never flicker or lag under a stationary cursor */
 html.is-scrolling .movie-card {
   pointer-events: none !important;
 }
 
 .movie-row-item {
-  flex: 0 0 clamp(236px, 20.5vw, 306px) !important;
-  contain: layout style;
+  flex: 0 0 clamp(138px, 13.2vw, 194px) !important;
 }
 
 .movie-card-wrapper {
-  position: relative;
   width: 100% !important;
 }
 
 .movie-card {
-  position: relative;
   width: 100% !important;
   flex: 1 1 auto !important;
   border-radius: 12px !important;
   transform-origin: center bottom;
-  transition: transform 240ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 240ms ease !important;
+  transition: transform 240ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 240ms ease !important;
 }
 
 /* =====================================================
-   TOP 10 TRENDING ROW — 16:9 WIDESCREEN CARDS + RANK NUMBERS
+   TOP 10 TRENDING ROW — UNIFIED CARD SIZE WITH ALL ROWS
+   Cards in Top 10 match standard card size identically
 ===================================================== */
 .movie-row.movie-row-top10 {
   padding-top: 18px !important;
-  padding-bottom: 24px !important;
+  padding-bottom: 22px !important;
+  overflow-x: auto !important;
   overflow-y: hidden !important;
   overscroll-behavior-x: contain;
   overscroll-behavior-y: auto;
 }
 
 .movie-row-item.movie-row-item-top10 {
-  flex: 0 0 calc(clamp(236px, 20.5vw, 306px) + clamp(42px, 3.8vw, 58px)) !important;
+  flex: 0 0 calc(clamp(138px, 13.2vw, 194px) + clamp(46px, 4.2vw, 62px)) !important;
   min-width: 0 !important;
 }
 
@@ -323,9 +284,9 @@ html.is-scrolling .movie-card {
 }
 
 .movie-card.top10-card {
-  width: clamp(236px, 20.5vw, 306px) !important;
-  max-width: clamp(236px, 20.5vw, 306px) !important;
-  flex: 0 0 clamp(236px, 20.5vw, 306px) !important;
+  width: clamp(138px, 13.2vw, 194px) !important;
+  max-width: clamp(138px, 13.2vw, 194px) !important;
+  flex: 0 0 clamp(138px, 13.2vw, 194px) !important;
   margin-left: 0 !important;
   margin-right: 0 !important;
   z-index: 3 !important;
@@ -333,15 +294,15 @@ html.is-scrolling .movie-card {
 
 .netflix-rank-number {
   position: absolute !important;
-  left: clamp(-10px, -0.8vw, -4px) !important;
-  bottom: clamp(46px, 3.6vw, 54px) !important;
-  font-size: clamp(118px, 10.2vw, 152px) !important;
+  left: clamp(-12px, -1vw, -6px) !important;
+  bottom: clamp(48px, 4.2vw, 56px) !important;
+  font-size: clamp(170px, 15vw, 215px) !important;
   font-weight: 950 !important;
-  line-height: 0.74 !important;
+  line-height: 0.72 !important;
   font-family: "Impact", "Arial Black", -apple-system, sans-serif !important;
   color: #08090d !important;
-  -webkit-text-stroke: 4px rgba(255, 255, 255, 0.44) !important;
-  letter-spacing: -12px !important;
+  -webkit-text-stroke: 4.5px rgba(255, 255, 255, 0.4) !important;
+  letter-spacing: -16px !important;
   z-index: 2 !important;
   user-select: none !important;
   pointer-events: none !important;
@@ -350,41 +311,38 @@ html.is-scrolling .movie-card {
 }
 
 .netflix-rank-number[aria-label="Rank 10"] {
-  letter-spacing: -18px !important;
-  left: clamp(-16px, -1.3vw, -10px) !important;
+  letter-spacing: -24px !important;
+  left: clamp(-18px, -1.5vw, -12px) !important;
 }
 
 .movie-card-wrapper.top10-wrapper:hover .netflix-rank-number {
-  -webkit-text-stroke: 4px #ffffff !important;
-  color: rgba(255, 255, 255, 0.16) !important;
+  -webkit-text-stroke: 4.5px #ffffff !important;
+  color: rgba(255, 255, 255, 0.15) !important;
   text-shadow: 0 0 20px rgba(255, 255, 255, 0.35) !important;
   transform: scale(1.06) translateY(-4px) !important;
 }
 
 .movie-card:hover {
   z-index: 5;
-  filter: none !important;
-  transform: translateY(-3px) !important;
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.48));
+  transform: translateY(-7px) scale(1.035) !important;
 }
 
 .movie-poster {
-  position: relative;
-  z-index: 1;
-  aspect-ratio: 16 / 9 !important;
-  contain: layout paint style;
-  border: 1px solid rgba(215, 240, 236, 0.14) !important;
-  border-radius: 12px !important;
+  aspect-ratio: 2 / 3 !important;
+  border: 1px solid rgba(215, 240, 236, 0.11) !important;
+  border-radius: 11px !important;
   background: #11191d !important;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38) !important;
 }
 
 .movie-poster img {
-  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+  transition: transform 450ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 300ms ease !important;
 }
 
 .movie-card:hover .movie-poster img {
-  filter: none !important;
-  transform: scale(1.03) !important;
+  filter: saturate(1.08) brightness(0.9) !important;
+  transform: scale(1.065) !important;
 }
 
 .movie-card-info {
@@ -704,23 +662,23 @@ input,
   }
 
   .movie-row-item {
-    flex-basis: clamp(216px, 34vw, 276px) !important;
+    flex-basis: clamp(132px, 22vw, 176px) !important;
   }
 
   .movie-row-item.movie-row-item-top10 {
-    flex: 0 0 calc(clamp(216px, 34vw, 276px) + clamp(36px, 5vw, 48px)) !important;
+    flex: 0 0 calc(clamp(132px, 22vw, 176px) + clamp(38px, 5vw, 52px)) !important;
   }
 
   .movie-card.top10-card {
-    width: clamp(216px, 34vw, 276px) !important;
-    max-width: clamp(216px, 34vw, 276px) !important;
-    flex: 0 0 clamp(216px, 34vw, 276px) !important;
+    width: clamp(132px, 22vw, 176px) !important;
+    max-width: clamp(132px, 22vw, 176px) !important;
+    flex: 0 0 clamp(132px, 22vw, 176px) !important;
   }
 
   .netflix-rank-number {
-    font-size: clamp(104px, 14vw, 134px) !important;
+    font-size: clamp(140px, 17vw, 175px) !important;
     bottom: clamp(44px, 4vw, 50px) !important;
-    letter-spacing: -10px !important;
+    letter-spacing: -13px !important;
     left: -8px !important;
   }
 
@@ -1130,21 +1088,6 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
   transition: opacity 150ms ease, transform 220ms ease !important;
 }
 
-.movie-card:hover .movie-card-badges,
-.movie-card:focus-visible .movie-card-badges,
-.movie-card:focus-within .movie-card-badges {
-  opacity: 0 !important;
-  pointer-events: none !important;
-}
-
-.movie-card .watchlist-button {
-  z-index: 4 !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background: rgba(8, 12, 16, 0.88) !important;
-  transition: transform 150ms ease, background 150ms ease, border-color 150ms ease !important;
-}
-
 .movie-card:hover .movie-card-info,
 .movie-card:focus-visible .movie-card-info,
 .movie-card:focus-within .movie-card-info {
@@ -1162,35 +1105,27 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
 }
 
 .movie-card .card-overlay {
-  padding: 12px 14px !important;
+  padding: 14px !important;
   background: linear-gradient(
     to top,
-    rgba(5, 10, 12, 0.72) 0%,
-    rgba(5, 10, 12, 0.32) 34%,
-    transparent 68%
+    rgba(5, 10, 12, 0.98) 0%,
+    rgba(5, 10, 12, 0.88) 36%,
+    rgba(5, 10, 12, 0.28) 70%,
+    transparent 100%
   ) !important;
-}
-
-.movie-card .overlay-top-row {
-  margin-bottom: 6px !important;
-}
-
-.movie-card .card-play-button:not(.resume) {
-  width: 34px !important;
-  height: 34px !important;
 }
 
 .movie-card .card-overlay-title {
   display: -webkit-box;
   overflow: hidden;
-  margin: 0 0 4px !important;
+  margin: 0 0 7px !important;
   color: #f4fbf9 !important;
   font-size: clamp(13px, 1vw, 15px) !important;
   font-weight: 760 !important;
-  line-height: 1.2 !important;
+  line-height: 1.25 !important;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2;
 }
 
 .movie-card .overlay-rating,
@@ -1212,23 +1147,23 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
 .movie-card:hover .movie-poster,
 .movie-card:focus-visible .movie-poster,
 .movie-card:focus-within .movie-poster {
-  border-color: rgba(190, 245, 232, 0.45) !important;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48) !important;
+  border-color: rgba(190, 245, 232, 0.48) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.54), 0 0 22px rgba(117, 227, 205, 0.15) !important;
 }
 
 .movie-card:hover .movie-poster img,
 .movie-card:focus-visible .movie-poster img,
 .movie-card:focus-within .movie-poster img {
-  filter: none !important;
-  transform: scale(1.03) !important;
+  filter: saturate(1.12) brightness(0.58) !important;
+  transform: scale(1.085) !important;
 }
 
 @media (hover: hover) and (min-width: 769px) {
   /* Reserve a hover runway inside the horizontal scroller so zoomed posters stay whole. */
   .movie-row,
   .movie-row.movie-row-top10 {
-    padding-top: 22px !important;
-    margin-top: -16px !important;
+    padding-top: 34px !important;
+    margin-top: -28px !important;
     overflow-y: hidden !important;
   }
 
@@ -1239,33 +1174,33 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
 
   .movie-card:hover {
     z-index: 14 !important;
-    filter: none !important;
-    transform: translateY(-3px) !important;
+    filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.52)) !important;
+    transform: translateY(-7px) scale(1.09) !important;
   }
 
   .movie-card-info {
     transition:
-      opacity 160ms ease,
-      transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+      opacity 220ms ease,
+      transform 440ms cubic-bezier(0.16, 0.84, 0.24, 1) !important;
   }
 
   .movie-card:hover .movie-card-info,
   .movie-card:focus-visible .movie-card-info,
   .movie-card:focus-within .movie-card-info {
     opacity: 0 !important;
-    transform: translateY(-8px) !important;
+    transform: translateY(-22px) !important;
   }
 
   .movie-card .card-overlay {
-    transition: opacity 160ms ease !important;
+    transition: opacity 240ms ease !important;
   }
 
   .movie-card .card-overlay-content {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(32px);
     transition:
-      opacity 160ms ease,
-      transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+      opacity 300ms ease,
+      transform 460ms cubic-bezier(0.16, 0.84, 0.24, 1) !important;
   }
 
   .movie-card:hover .card-overlay-content,
@@ -1723,32 +1658,32 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
   }
 
   .movie-row-item.movie-row-item-top10 {
-    flex: 0 0 calc(clamp(196px, 56vw, 240px) + clamp(28px, 7vw, 38px)) !important;
+    flex: 0 0 calc(clamp(124px, 37vw, 158px) + clamp(30px, 8vw, 42px)) !important;
     scroll-snap-align: start !important;
   }
 
   .movie-card.top10-card {
-    width: clamp(196px, 56vw, 240px) !important;
-    max-width: clamp(196px, 56vw, 240px) !important;
-    flex: 0 0 clamp(196px, 56vw, 240px) !important;
+    width: clamp(124px, 37vw, 158px) !important;
+    max-width: clamp(124px, 37vw, 158px) !important;
+    flex: 0 0 clamp(124px, 37vw, 158px) !important;
     margin-left: 0 !important;
   }
 
   .netflix-rank-number {
-    font-size: clamp(92px, 20vw, 114px) !important;
+    font-size: clamp(118px, 26vw, 145px) !important;
     line-height: 0.8 !important;
-    letter-spacing: -9px !important;
+    letter-spacing: -10px !important;
     left: -6px !important;
-    bottom: 40px !important;
+    bottom: 38px !important;
   }
 
   .netflix-rank-number[aria-label="Rank 10"] {
-    letter-spacing: -13px !important;
+    letter-spacing: -15px !important;
     left: -10px !important;
   }
 
   .movie-row-item {
-    flex: 0 0 clamp(196px, 56vw, 240px) !important;
+    flex: 0 0 124px !important;
     scroll-snap-align: start !important;
   }
 
@@ -4880,14 +4815,17 @@ header.navbar:hover {
 /* Coordinate the poster lift and the title/meta handoff as one motion. */
 @media (hover: hover) and (min-width: 769px) {
   .movie-card {
-    --card-hover-duration: 180ms;
-    --card-hover-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-    transition: transform var(--card-hover-duration) var(--card-hover-ease) !important;
+    --card-hover-duration: 360ms;
+    --card-hover-ease: cubic-bezier(0.22, 0.8, 0.2, 1);
+    transition:
+      transform var(--card-hover-duration) var(--card-hover-ease),
+      filter var(--card-hover-duration) var(--card-hover-ease),
+      box-shadow var(--card-hover-duration) var(--card-hover-ease) !important;
   }
 
   .movie-card-info {
     transition:
-      opacity 160ms ease,
+      opacity 240ms ease,
       transform var(--card-hover-duration) var(--card-hover-ease) !important;
   }
 
@@ -4895,18 +4833,18 @@ header.navbar:hover {
   .movie-card:focus-visible .movie-card-info,
   .movie-card:focus-within .movie-card-info {
     opacity: 0 !important;
-    transform: translateY(-8px) !important;
+    transform: translateY(-24px) !important;
   }
 
   .movie-card .card-overlay {
-    transition: opacity 160ms ease !important;
+    transition: opacity 280ms ease !important;
   }
 
   .movie-card .card-overlay-content {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(24px);
     transition:
-      opacity 160ms ease,
+      opacity 240ms ease,
       transform var(--card-hover-duration) var(--card-hover-ease) !important;
   }
 
@@ -4941,7 +4879,9 @@ header.navbar:hover {
 
 @media (hover: hover) and (min-width: 769px) {
   .movie-poster img {
-    transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+    transition:
+      transform 360ms cubic-bezier(0.22, 0.8, 0.2, 1),
+      filter 240ms ease !important;
   }
 
   .movie-card::before {
@@ -5688,16 +5628,6 @@ header.navbar:hover {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
-  }
-
-  .movie-card-wrapper {
-    transform: none !important;
-  }
-
-  .movie-row.movie-row-autoloop {
-    overflow-x: auto !important;
-    -webkit-mask-image: none;
-    mask-image: none;
   }
 }
 
@@ -7208,7 +7138,7 @@ button:not(.indicator):not(.movie-card-trigger):not(:disabled):active,
 
 .catalog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
   gap: 26px 20px;
   width: 100%;
   max-width: 1600px;
