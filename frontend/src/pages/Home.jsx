@@ -970,47 +970,6 @@ function getCleanMovieSynopsis(movie, genres = []) {
     };
   }, [hasHeroBackdrop, loading, isColdBoot, error]);
 
-  // Lightweight IntersectionObserver scroll-reveal for rows & discovery bar (no MutationObserver)
-  useEffect(() => {
-    const root = homeShellRef.current;
-    if (!root || !hasHeroBackdrop || (loading && isColdBoot) || error) return undefined;
-
-    const mainEl = root.querySelector("main") || root;
-    const targets = mainEl.querySelectorAll(".discovery-bar, .movie-section");
-    if (!targets.length) return undefined;
-
-    if (typeof IntersectionObserver === "undefined") {
-      targets.forEach((node) => node.classList.add("is-revealed"));
-      return undefined;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight + 120) {
-            entry.target.classList.add("is-revealed");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { rootMargin: "0px 0px 140px 0px", threshold: 0.01 }
-    );
-
-    targets.forEach((node) => {
-      if (node.classList.contains("is-revealed")) return;
-      const rect = node.getBoundingClientRect();
-      if (rect.top < window.innerHeight + 120) {
-        node.classList.add("is-revealed");
-      } else {
-        observer.observe(node);
-      }
-    });
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [hasHeroBackdrop, loading, isColdBoot, error, categories.length, featuredList.length]);
-
   // Handle Escape key
   function handleModalKeyDown(event) {
     if (event.key === "Escape") {
@@ -1381,7 +1340,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
                   title={category.title}
                   subtitle={category.subtitle}
                   isTop10={category.isTop10}
-                  prioritize={categoryIndex < 2}
+                  prioritize={categoryIndex < 4}
                   movies={category.movies}
                   onSelect={handleSelectMovie}
                   onPlay={handlePlay}

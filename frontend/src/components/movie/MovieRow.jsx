@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { animate, stagger } from "animejs";
+import { waapi } from "animejs";
 
 import MovieCard from "./MovieCard";
 
@@ -23,9 +23,8 @@ function MovieRow({
   const loopAnimRef = useRef(null);
   const isPausedByUserRef = useRef(false);
   const isInViewRef = useRef(false);
-  const [isInFocus, setIsInFocus] = useState(false);
 
-  // Use up to 20 cards and repeat seamlessly for unlimited auto-scrolling
+  // Up to 20 cards per row, duplicated once for a seamless infinite loop
   const loopCards = useMemo(() => (movies || []).slice(0, 20), [movies]);
   const shouldAutoLoop = loopCards.length >= 4;
   const renderedCards = useMemo(
@@ -33,54 +32,30 @@ function MovieRow({
     [loopCards, shouldAutoLoop]
   );
 
-  // Zero-lag IntersectionObserver: row gets bigger + glows behind cards when centered in view
+  // Zero-render DOM class toggle when row is in the viewport focal band
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return undefined;
 
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    if (reduceMotion) {
-      setIsInFocus(true);
+    if (reduceMotion || typeof IntersectionObserver === "undefined") {
+      section.classList.add("is-in-focus");
       return undefined;
     }
 
-    let hasEntered = false;
-    const focusObserver =
-      typeof IntersectionObserver !== "undefined"
-        ? new IntersectionObserver(
-            (entries) => {
-              const active = entries.some((e) => e.isIntersecting);
-              setIsInFocus(active);
-              if (active && !hasEntered) {
-                hasEntered = true;
-                const firstBatch = trackRef.current?.querySelectorAll(".movie-row-item");
-                if (firstBatch && firstBatch.length > 0) {
-                  animate(Array.from(firstBatch).slice(0, 8), {
-                    opacity: [0.35, 1],
-                    translateY: [16, 0],
-                    delay: stagger(32),
-                    duration: 440,
-                    ease: "outCubic",
-                  });
-                }
-              }
-            },
-            { rootMargin: "-14% 0px -14% 0px", threshold: 0.05 }
-          )
-        : null;
+    const focusObserver = new IntersectionObserver(
+      (entries) => {
+        const active = entries.some((e) => e.isIntersecting);
+        section.classList.toggle("is-in-focus", active);
+      },
+      { rootMargin: "-14% 0px -14% 0px", threshold: 0.05 }
+    );
 
-    if (focusObserver) {
-      focusObserver.observe(section);
-    } else {
-      setIsInFocus(true);
-    }
-
-    return () => {
-      focusObserver?.disconnect();
-    };
+    focusObserver.observe(section);
+    return () => focusObserver.disconnect();
   }, [loopCards.length]);
 
-  // Anime.js unlimited 20-card horizontal loop (runs only while row is near viewport)
+  // Anime.js WAAPI compositor-thread horizontal loop (off the main JS thread)
   useEffect(() => {
     const section = sectionRef.current;
     const track = trackRef.current;
@@ -113,8 +88,8 @@ function MovieRow({
       const speed = isTop10 ? 34 : 40;
       const durationMs = Math.max(18000, Math.round((halfWidth / speed) * 1000));
 
-      anim = animate(track, {
-        translateX: [0, -halfWidth],
+      anim = waapi.animate(track, {
+        translateX: ["0px", `${-halfWidth}px`],
         duration: durationMs,
         ease: "linear",
         loop: true,
@@ -143,7 +118,7 @@ function MovieRow({
               isInViewRef.current = visible;
               syncPlayState();
             },
-            { rootMargin: "80px 0px 80px 0px", threshold: 0.01 }
+            { rootMargin: "160px 0px 160px 0px", threshold: 0.01 }
           )
         : null;
 
@@ -206,7 +181,7 @@ function MovieRow({
   return (
     <section
       ref={sectionRef}
-      className={`movie-section ${isTop10 ? "movie-section-top10" : ""} ${isInFocus ? "is-in-focus" : ""}`}
+      className={`movie-section ${isTop10 ? "movie-section-top10" : ""}`}
       id={id}
       aria-label={title}
     >
