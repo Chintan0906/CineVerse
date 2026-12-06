@@ -1129,11 +1129,13 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
 
 .movie-card:hover .movie-card-badges,
 .movie-card:focus-visible .movie-card-badges,
-.movie-card:focus-within .movie-card-badges,
-.movie-card:hover .watchlist-button,
-.movie-card:focus-visible .watchlist-button {
+.movie-card:focus-within .movie-card-badges {
   opacity: 0 !important;
   pointer-events: none !important;
+}
+
+.movie-card .watchlist-button {
+  z-index: 4 !important;
 }
 
 .movie-card:hover .movie-card-info,
@@ -1156,10 +1158,9 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
   padding: 12px 14px !important;
   background: linear-gradient(
     to top,
-    rgba(5, 10, 12, 0.98) 0%,
-    rgba(5, 10, 12, 0.88) 42%,
-    rgba(5, 10, 12, 0.28) 76%,
-    transparent 100%
+    rgba(5, 10, 12, 0.72) 0%,
+    rgba(5, 10, 12, 0.32) 34%,
+    transparent 68%
   ) !important;
 }
 
@@ -1211,8 +1212,8 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
 .movie-card:hover .movie-poster img,
 .movie-card:focus-visible .movie-poster img,
 .movie-card:focus-within .movie-poster img {
-  filter: saturate(1.12) brightness(0.58) !important;
-  transform: scale(1.085) !important;
+  filter: saturate(1.06) brightness(0.92) !important;
+  transform: scale(1.03) !important;
 }
 
 @media (hover: hover) and (min-width: 769px) {
