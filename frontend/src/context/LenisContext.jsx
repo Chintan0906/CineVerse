@@ -25,10 +25,26 @@ export function LenisProvider({ children }) {
         ),
     });
 
+    // Prevent hover/mouseenter thrashing on cards flying under a stationary mouse while scrolling
+    let scrollIdleTimer = 0;
+    const onLenisScroll = () => {
+      if (!document.documentElement.classList.contains("is-scrolling")) {
+        document.documentElement.classList.add("is-scrolling");
+      }
+      if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = window.setTimeout(() => {
+        document.documentElement.classList.remove("is-scrolling");
+      }, 110);
+    };
+    instance.on("scroll", onLenisScroll);
+
     lenisRef.current = instance;
     setLenis(instance);
 
     return () => {
+      if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
+      document.documentElement.classList.remove("is-scrolling");
+      instance.off("scroll", onLenisScroll);
       instance.destroy();
       lenisRef.current = null;
       setLenis(null);

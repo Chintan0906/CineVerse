@@ -56,7 +56,7 @@ function MovieCard({
     if (prefetchTimerRef.current) clearTimeout(prefetchTimerRef.current);
     prefetchTimerRef.current = setTimeout(() => {
       prefetchMediaDetails(movie);
-    }, 65);
+    }, 240);
   };
 
   const cancelPrefetch = () => {
