@@ -555,6 +555,10 @@ function storeMediaDetailsCache(idStr, isTv, data) {
       sessionStorage.setItem(`cineverse_episodes_${epKey}`, JSON.stringify(data.season1Episodes));
     } catch (_) {}
   }
+  if (typeof window !== "undefined" && data.backdrop && !String(data.backdrop).includes("placeholder")) {
+    const img = new Image();
+    img.src = data.backdrop;
+  }
   return data;
 }
 

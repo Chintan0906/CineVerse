@@ -234,11 +234,6 @@ body {
   scroll-snap-type: none !important;
 }
 
-/* Disable card hover hit-testing while scrolling so rows never flicker or lag under a stationary cursor */
-html.is-scrolling .movie-card {
-  pointer-events: none !important;
-}
-
 .movie-row-item {
   flex: 0 0 clamp(138px, 13.2vw, 194px) !important;
 }
@@ -4033,31 +4028,29 @@ html {
   color-scheme: dark;
 }
 
-/* High-FPS Navbar (no full-width backdrop-filter blur during scroll) */
+/* Liquid Glass Navbar */
 .navbar {
   background: linear-gradient(
     180deg,
-    rgba(6, 9, 13, 0.88) 0%,
-    rgba(6, 9, 13, 0.5) 65%,
-    transparent 100%
+    rgba(6, 9, 13, 0.72) 0%,
+    rgba(6, 9, 13, 0.45) 60%,
+    rgba(6, 9, 13, 0.1) 100%
   ) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  backdrop-filter: var(--lg-blur) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
   border-bottom: 1px solid var(--lg-edge) !important;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
 
 .navbar.scrolled,
 .navbar:hover {
   background: linear-gradient(
     180deg,
-    rgba(6, 9, 13, 0.95) 0%,
-    rgba(6, 9, 13, 0.84) 100%
+    rgba(6, 9, 13, 0.9) 0%,
+    rgba(6, 9, 13, 0.82) 100%
   ) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
   border-bottom-color: rgba(255, 255, 255, 0.14) !important;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
 }
 
 /* Make glass readable through its edge, top highlight, and layered tint. */
@@ -4098,17 +4091,19 @@ html {
   -webkit-backdrop-filter: var(--lg-blur) !important;
 }
 
-/* Home: Lightweight Discovery Bar (no per-frame deep backdrop-filter blur during scroll) */
+/* Home: Tasteskill Liquid Glass Discovery Bar */
 .discovery-bar {
   gap: 20px 28px !important;
   margin-top: 28px !important;
   padding: 24px clamp(20px, 3vw, 36px) !important;
-  background: linear-gradient(145deg, rgba(14, 20, 26, 0.92) 0%, rgba(8, 12, 16, 0.96) 100%) !important;
+  background:
+    radial-gradient(circle at 18% 0%, rgba(255, 255, 255, 0.05) 0%, transparent 55%),
+    linear-gradient(145deg, rgba(16, 22, 28, 0.72) 0%, rgba(8, 12, 16, 0.84) 100%) !important;
   border: 1px solid var(--lg-edge) !important;
   border-radius: 26px !important;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.14), 0 18px 44px -12px rgba(0, 0, 0, 0.52) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.18), inset 0 0 20px rgba(255, 255, 255, 0.015), 0 22px 55px -12px rgba(0, 0, 0, 0.55) !important;
+  backdrop-filter: var(--lg-blur-deep) !important;
+  -webkit-backdrop-filter: var(--lg-blur-deep) !important;
 }
 
 .discovery-bar h2 {
@@ -5518,13 +5513,6 @@ header.navbar:hover {
   overflow: hidden !important;
   pointer-events: none !important;
   background: #070a0d !important;
-  transition: visibility 0s linear 0s, opacity 180ms ease;
-}
-
-/* Stop compositing full-screen blurred YouTube iframe once user scrolls past hero */
-.app-shell.has-hero-backdrop[data-hero-hidden="true"] .hero-fixed-backdrop {
-  visibility: hidden !important;
-  opacity: 0 !important;
 }
 
 .hero-slide-bg-layer {
@@ -5608,11 +5596,25 @@ header.navbar:hover {
   z-index: 3 !important;
 }
 
-/* Render Discovery Bar & Movie Sections immediately with zero scroll-reveal lag */
+/* Smooth GPU-only glide-up reveal for Discovery Bar & Movie Sections over blurred hero */
 .app-shell.has-hero-backdrop .discovery-bar,
 .app-shell.has-hero-backdrop .movie-section {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition:
+    opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.app-shell.has-hero-backdrop .discovery-bar.is-revealed,
+.app-shell.has-hero-backdrop .movie-section.is-revealed {
   opacity: 1;
-  transform: none;
+  transform: translate3d(0, 0, 0);
+}
+
+.movie-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
 }
 
 @media (max-width: 768px) {

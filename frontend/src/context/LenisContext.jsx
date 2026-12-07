@@ -12,10 +12,10 @@ export function LenisProvider({ children }) {
     if (prefersReduced) return undefined;
 
     const instance = new Lenis({
-      lerp: 0.11,
+      lerp: 0.085,
       smoothWheel: true,
-      wheelMultiplier: 0.92,
-      touchMultiplier: 1.35,
+      wheelMultiplier: 0.95,
+      touchMultiplier: 1.5,
       autoRaf: true,
       prevent: (node) =>
         Boolean(
@@ -25,26 +25,10 @@ export function LenisProvider({ children }) {
         ),
     });
 
-    // Prevent hover/mouseenter thrashing on cards flying under a stationary mouse while scrolling
-    let scrollIdleTimer = 0;
-    const onLenisScroll = () => {
-      if (!document.documentElement.classList.contains("is-scrolling")) {
-        document.documentElement.classList.add("is-scrolling");
-      }
-      if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
-      scrollIdleTimer = window.setTimeout(() => {
-        document.documentElement.classList.remove("is-scrolling");
-      }, 110);
-    };
-    instance.on("scroll", onLenisScroll);
-
     lenisRef.current = instance;
     setLenis(instance);
 
     return () => {
-      if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
-      document.documentElement.classList.remove("is-scrolling");
-      instance.off("scroll", onLenisScroll);
       instance.destroy();
       lenisRef.current = null;
       setLenis(null);
