@@ -85,10 +85,13 @@ function AppRoutes() {
   const lenis = useLenis();
 
   useEffect(() => {
-    if (!lenis) return;
-    lenis.scrollTo(0, { immediate: true });
-    const frame = window.requestAnimationFrame(() => lenis.resize());
-    return () => window.cancelAnimationFrame(frame);
+    if (lenis) {
+      lenis.scrollTo(0, { immediate: true });
+      const frame = window.requestAnimationFrame(() => lenis.resize());
+      return () => window.cancelAnimationFrame(frame);
+    }
+    window.scrollTo(0, 0);
+    return undefined;
   }, [location.pathname, lenis]);
 
   useEffect(() => {
@@ -186,12 +189,12 @@ function App() {
   return (
     <AuthProvider>
       <ToastProvider>
-        <LenisProvider>
-          <BrowserRouter>
+        <BrowserRouter>
+          <LenisProvider>
             <AppRoutes />
             <SpotlightSearch />
-          </BrowserRouter>
-        </LenisProvider>
+          </LenisProvider>
+        </BrowserRouter>
       </ToastProvider>
     </AuthProvider>
   );

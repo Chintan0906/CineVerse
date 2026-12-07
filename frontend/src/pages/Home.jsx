@@ -924,31 +924,47 @@ function getCleanMovieSynopsis(movie, genres = []) {
   const isColdBoot = !hasBooted && !isStreamingQuery;
   const hasHeroBackdrop = Boolean(!searchQuery && activeTab === "Home" && !hasBrowseFilters && featuredList.length > 0);
 
-  // Progressive backdrop & trailer blur, subtle zoom, and hero parallax on scroll (matching MovieDetails)
+  // Progressive backdrop & trailer blur, subtle zoom, and hero parallax on scroll (scoped away from card grid)
   useEffect(() => {
     const el = homeShellRef.current;
     if (!el || !hasHeroBackdrop || (loading && isColdBoot) || error) return undefined;
 
+    const backdropEl = el.querySelector(".hero-fixed-backdrop");
+    const heroEl = el.querySelector(".hero-slideshow");
+
     let rafId = 0;
     let lastProgress = -1;
+    let scrollIdleTimer = 0;
     const updateScrollVars = () => {
       rafId = 0;
       const y = window.scrollY || 0;
       const vh = window.innerHeight || 900;
       const progress = Math.min(Math.max(y / (vh * 0.65), 0), 1);
-      if (progress === lastProgress) return;
-      lastProgress = progress;
+      const quantizedProgress = Math.round(progress * 12) / 12;
+      if (quantizedProgress === lastProgress) return;
+      lastProgress = quantizedProgress;
 
-      const quantizedBlur = (Math.round(progress * 48) / 2).toFixed(1);
-      el.style.setProperty("--scroll-blur", `${quantizedBlur}px`);
-      el.style.setProperty("--scroll-brightness", `${(1 - progress * 0.56).toFixed(3)}`);
-      el.style.setProperty("--scroll-scale", `${(1 + progress * 0.065).toFixed(4)}`);
-      el.style.setProperty("--scroll-veil", `${(progress * 0.56).toFixed(3)}`);
-      el.style.setProperty("--hero-shift", `${(-progress * 30).toFixed(1)}px`);
-      el.style.setProperty("--hero-fade", `${(1 - progress * 0.72).toFixed(3)}`);
+      const quantizedBlur = (quantizedProgress * 24).toFixed(0);
+      const blurTarget = backdropEl || el;
+      const heroTarget = heroEl || el;
+
+      blurTarget.style.setProperty("--scroll-blur", `${quantizedBlur}px`);
+      blurTarget.style.setProperty("--scroll-brightness", `${(1 - quantizedProgress * 0.56).toFixed(2)}`);
+      blurTarget.style.setProperty("--scroll-scale", `${(1 + quantizedProgress * 0.06).toFixed(3)}`);
+      blurTarget.style.setProperty("--scroll-veil", `${(quantizedProgress * 0.56).toFixed(2)}`);
+      heroTarget.style.setProperty("--hero-shift", `${(-quantizedProgress * 28).toFixed(1)}px`);
+      heroTarget.style.setProperty("--hero-fade", `${(1 - quantizedProgress * 0.72).toFixed(2)}`);
     };
 
     const onScroll = () => {
+      if (!document.documentElement.classList.contains("is-scrolling")) {
+        document.documentElement.classList.add("is-scrolling");
+      }
+      if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = window.setTimeout(() => {
+        document.documentElement.classList.remove("is-scrolling");
+      }, 105);
+
       if (!rafId) {
         rafId = window.requestAnimationFrame(updateScrollVars);
       }
@@ -961,6 +977,8 @@ function getCleanMovieSynopsis(movie, genres = []) {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
+      document.documentElement.classList.remove("is-scrolling");
     };
   }, [hasHeroBackdrop, loading, isColdBoot, error]);
 
