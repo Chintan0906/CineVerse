@@ -376,7 +376,7 @@ function HeroSlideshow({ featuredMovies = [], watchlist = [], onToggleWatchlist,
 
                   <button
                     className="hero-btn-list"
-                    onClick={() => onToggleWatchlist(movie.id)}
+                    onClick={() => onToggleWatchlist(movie)}
                     title={isSaved ? "Remove from list" : "Add to list"}
                   >
                     {isSaved ? (

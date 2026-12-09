@@ -190,16 +190,31 @@ function readCatalogueCache() {
   return null;
 }
 
-function findMovieInCache(id) {
+function matchesRequestedType(item, type) {
+  if (!item || !type) return true;
+  const itemIsTv = Boolean(item.mediaType === "tv" || item.isTV);
+  return type === "tv" ? itemIsTv : !itemIsTv;
+}
+
+function getDetailsSessionKey(idStr, type) {
+  const prefix = type === "tv" ? "tv" : type === "movie" ? "movie" : null;
+  return prefix ? `cineverse_details_${prefix}_${idStr}` : `cineverse_details_${idStr}`;
+}
+
+function findMovieInCache(id, type) {
   const cache = readCatalogueCache();
   if (cache && Array.isArray(cache.movies)) {
     const found = cache.movies.find(
-      (m) => String(m.id) === String(id) || String(m.tmdbId) === String(id)
+      (m) =>
+        (String(m.id) === String(id) || String(m.tmdbId) === String(id)) &&
+        matchesRequestedType(m, type)
     );
     if (found) return found;
   }
   const fallback = fallbackMovies.find(
-    (m) => String(m.id) === String(id) || String(m.tmdbId) === String(id)
+    (m) =>
+      (String(m.id) === String(id) || String(m.tmdbId) === String(id)) &&
+      matchesRequestedType(m, type)
   );
   return fallback || null;
 }
@@ -533,7 +548,8 @@ export function prefetchMediaDetails(movieOrId, explicitType) {
     explicitType === "tv" ||
     (typeof movieOrId === "object" && Boolean(movieOrId?.mediaType === "tv" || movieOrId?.isTV));
   const type = isTv ? "tv" : "movie";
-  if (!getCachedMediaDetails(id, type)) {
+  const cached = getCachedMediaDetails(id, type);
+  if (!cached || cached.isFallback || cached.detailsVersion !== 2) {
     (isTv ? getTVShowById(id) : getMovieById(id, type)).catch(() => {});
   }
   if (isTv) {
@@ -543,39 +559,56 @@ export function prefetchMediaDetails(movieOrId, explicitType) {
 
 function storeMediaDetailsCache(idStr, isTv, data) {
   if (!data) return data;
-  const key = `${isTv ? "tv" : "movie"}_${idStr}`;
-  mediaDetailsMemoryCache.set(key, data);
+  const typePrefix = isTv ? "tv" : "movie";
+  const key = `${typePrefix}_${idStr}`;
+  const completeData = { ...data, mediaType: typePrefix, isTV: isTv, detailsVersion: 2, isFallback: false };
+  mediaDetailsMemoryCache.set(key, completeData);
   try {
-    sessionStorage.setItem(`cineverse_details_${idStr}`, JSON.stringify(data));
+    sessionStorage.setItem(getDetailsSessionKey(idStr, typePrefix), JSON.stringify(completeData));
+    sessionStorage.removeItem(`cineverse_details_${idStr}`);
   } catch (_) {}
-  if (Array.isArray(data.season1Episodes) && data.season1Episodes.length > 0) {
+  if (Array.isArray(completeData.season1Episodes) && completeData.season1Episodes.length > 0) {
     const epKey = `${idStr}_s1`;
-    seasonEpisodesCache.set(epKey, data.season1Episodes);
+    seasonEpisodesCache.set(epKey, completeData.season1Episodes);
     try {
-      sessionStorage.setItem(`cineverse_episodes_${epKey}`, JSON.stringify(data.season1Episodes));
+      sessionStorage.setItem(`cineverse_episodes_${epKey}`, JSON.stringify(completeData.season1Episodes));
     } catch (_) {}
   }
   if (typeof window !== "undefined" && data.backdrop && !String(data.backdrop).includes("placeholder")) {
     const img = new Image();
     img.src = data.backdrop;
   }
-  return data;
+  return completeData;
 }
 
 export async function getMovieById(id, type) {
   const idStr = String(id);
-  const isTv = type === "tv";
+  const explicitType = type === "tv" || type === "movie" ? type : null;
+  const isTv = explicitType === "tv";
   const cacheKey = `${isTv ? "tv" : "movie"}_${idStr}`;
 
-  const memCached = getCachedMediaDetails(idStr, type);
-  if (memCached) return memCached;
+  const memCached = getCachedMediaDetails(idStr, explicitType || undefined);
+  if (memCached && !memCached.isFallback && memCached.detailsVersion === 2) return memCached;
 
   try {
-    const rawSession = sessionStorage.getItem(`cineverse_details_${idStr}`);
-    if (rawSession) {
+    const candidateKeys = explicitType
+      ? [getDetailsSessionKey(idStr, explicitType), `cineverse_details_${idStr}`]
+      : [getDetailsSessionKey(idStr, "movie"), getDetailsSessionKey(idStr, "tv"), `cineverse_details_${idStr}`];
+    for (const storageKey of candidateKeys) {
+      const rawSession = sessionStorage.getItem(storageKey);
+      if (!rawSession) continue;
       const parsed = JSON.parse(rawSession);
-      if (parsed && String(parsed.id || parsed.tmdbId) === idStr && Array.isArray(parsed.cast) && parsed.cast.length > 0) {
-        mediaDetailsMemoryCache.set(cacheKey, parsed);
+      // Only reuse a complete details payload whose media type matches what was asked for.
+      const hasDetails = parsed && String(parsed.id || parsed.tmdbId) === idStr;
+      const typeMatches = explicitType ? matchesRequestedType(parsed, explicitType) : true;
+      const hasCast = Array.isArray(parsed?.cast) && parsed.cast.length > 0;
+      const hasTvData = parsed?.mediaType !== "tv" && !parsed?.isTV
+        ? true
+        : Array.isArray(parsed?.seasons) || Array.isArray(parsed?.season1Episodes);
+      const isCurrentDetails = parsed?.detailsVersion === 2;
+      if (hasDetails && typeMatches && hasCast && hasTvData && isCurrentDetails && !parsed.isFallback) {
+        const resolvedType = parsed?.mediaType === "tv" || parsed?.isTV ? "tv" : "movie";
+        mediaDetailsMemoryCache.set(`${resolvedType}_${idStr}`, parsed);
         return parsed;
       }
     }
@@ -588,11 +621,11 @@ export async function getMovieById(id, type) {
   const task = (async () => {
     const primaryPath = isTv ? `/tv/${id}` : `/movie/${id}`;
     const secondaryPath = isTv ? `/movie/${id}` : `/tv/${id}`;
-    const cached = findMovieInCache(id);
+    const cached = findMovieInCache(id, explicitType || undefined);
 
     // 1. Try backend API first (short timeout so fallback is fast)
     try {
-      const query = type ? `?type=${encodeURIComponent(type)}` : "";
+      const query = explicitType ? `?type=${encodeURIComponent(explicitType)}` : "";
       const response = await fetchWithTimeout(
         `${API_BASE_URL}/movies/${encodeURIComponent(id)}${query}`,
         {},
@@ -600,11 +633,13 @@ export async function getMovieById(id, type) {
       );
       if (response.ok) {
         const result = await response.json();
-        if (result.data) {
+        if (result.data && (!explicitType || matchesRequestedType(result.data, explicitType))) {
           const d = result.data;
+          const resolvedIsTv = explicitType ? isTv : Boolean(d.isTV || d.mediaType === "tv");
           const genres = d.genres || (d.genre ? [d.genre] : ["Cinema"]);
-          return storeMediaDetailsCache(idStr, Boolean(d.isTV || d.mediaType === "tv" || isTv), {
+          return storeMediaDetailsCache(idStr, resolvedIsTv, {
             ...d,
+            isFallback: false,
             cast: Array.isArray(d.cast) && d.cast.length > 0 ? d.cast : getFallbackCast(d.title || d.name, idStr),
             similar: Array.isArray(d.similar) && d.similar.length > 0 ? d.similar : getFallbackSimilar(idStr, genres),
             budget: d.budget || KNOWN_FINANCIALS[idStr]?.budget || null,
@@ -628,32 +663,37 @@ export async function getMovieById(id, type) {
 
       if (tmdbRes && tmdbRes.ok) {
         const data = await tmdbRes.json();
-        return storeMediaDetailsCache(idStr, isTv, normalizeTMDBMovie(data, isTv));
+        return storeMediaDetailsCache(idStr, isTv, { ...normalizeTMDBMovie(data, isTv), isFallback: false });
       }
     } catch (_) {}
 
-    try {
-      const secondaryAppend = !isTv
-        ? "credits,aggregate_credits,videos,recommendations,similar,season/1"
-        : "credits,videos,recommendations,similar";
+    // Only cross-probe movie <-> tv when no explicit type was requested; never load
+    // a movie with a colliding ID (e.g. movie/5920 Le Mans) for ?type=tv (e.g. tv/5920 The Mentalist).
+    if (!explicitType) {
+      try {
+        const secondaryAppend = !isTv
+          ? "credits,aggregate_credits,videos,recommendations,similar,season/1"
+          : "credits,videos,recommendations,similar";
 
-      const fallbackRes = await fetchWithTimeout(
-        `${TMDB_PROXY_URL}${secondaryPath}?append_to_response=${secondaryAppend}&language=en-US&include_video_language=en,null`,
-        {},
-        3500
-      ).catch(() => null);
+        const fallbackRes = await fetchWithTimeout(
+          `${TMDB_PROXY_URL}${secondaryPath}?append_to_response=${secondaryAppend}&language=en-US&include_video_language=en,null`,
+          {},
+          3500
+        ).catch(() => null);
 
-      if (fallbackRes && fallbackRes.ok) {
-        const data = await fallbackRes.json();
-        return storeMediaDetailsCache(idStr, !isTv, normalizeTMDBMovie(data, !isTv));
-      }
-    } catch (_) {}
+        if (fallbackRes && fallbackRes.ok) {
+          const data = await fallbackRes.json();
+          return storeMediaDetailsCache(idStr, !isTv, { ...normalizeTMDBMovie(data, !isTv), isFallback: false });
+        }
+      } catch (_) {}
+    }
 
     // 3. Fallback to cached catalogue version if found, enriched with full cast & similar
     if (cached) {
       const genres = cached.genres || (cached.genre ? [cached.genre] : ["Cinema"]);
       return {
         ...cached,
+        isFallback: true,
         cast: Array.isArray(cached.cast) && cached.cast.length > 0 ? cached.cast : getFallbackCast(cached.title || cached.name, idStr),
         similar: Array.isArray(cached.similar) && cached.similar.length > 0 ? cached.similar : getFallbackSimilar(idStr, genres),
         budget: cached.budget || KNOWN_FINANCIALS[idStr]?.budget || null,
@@ -698,6 +738,7 @@ export async function getMovieById(id, type) {
       status: "Released",
       tagline: "",
       voteCount: 1000,
+      isFallback: true,
     };
   })().finally(() => {
     mediaDetailsInflight.delete(cacheKey);
@@ -809,22 +850,9 @@ export async function getTVSeasonEpisodes(id, seasonNumber) {
     }
   } catch (_) {}
 
-  // 3. Fallback dummy episodes so player never breaks (marked isFallback so they never overwrite real data)
-  return Array.from({ length: 12 }, (_, i) => ({
-    id: `s${sNum}e${i + 1}`,
-    name: `Episode ${i + 1}`,
-    episodeNumber: i + 1,
-    episode_number: i + 1,
-    seasonNumber: sNum,
-    season_number: sNum,
-    overview: `Episode ${i + 1} of Season ${sNum}.`,
-    still: "",
-    still_path: "",
-    rating: "8.0",
-    runtime: 45,
-    airDate: "",
-    isFallback: true,
-  }));
+  // Do not present fabricated episodes as real content. The details page keeps
+  // its skeleton state when providers are unavailable and can retry later.
+  return [];
   })().finally(() => {
     seasonEpisodesInflight.delete(cacheKey);
   });
@@ -864,16 +892,18 @@ export async function searchMovies(query) {
       for (const item of data.results || []) {
         if (item.media_type === "movie" || item.media_type === "tv") {
           const norm = normalizeTMDBMovie(item);
-          if (norm && !seenIds.has(String(norm.id))) {
-            seenIds.add(String(norm.id));
+          const dedupeKey = norm ? `${norm.mediaType}:${norm.id}` : "";
+          if (norm && !seenIds.has(dedupeKey)) {
+            seenIds.add(dedupeKey);
             results.push(norm);
           }
         } else if (item.media_type === "person" && Array.isArray(item.known_for)) {
           for (const work of item.known_for) {
             if (work.media_type === "movie" || work.media_type === "tv") {
               const norm = normalizeTMDBMovie(work);
-              if (norm && !seenIds.has(String(norm.id))) {
-                seenIds.add(String(norm.id));
+              const dedupeKey = norm ? `${norm.mediaType}:${norm.id}` : "";
+              if (norm && !seenIds.has(dedupeKey)) {
+                seenIds.add(dedupeKey);
                 results.push(norm);
               }
             }

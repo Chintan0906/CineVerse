@@ -590,11 +590,18 @@ function getCleanMovieSynopsis(movie, genres = []) {
         )
       );
 
-      // Merge: unique by id or title
+      // Merge: unique by mediaType + id
       const combined = [...globalList];
       for (const local of localMatches) {
         const localId = String(local.id || local.tmdbId || "");
-        if (!combined.some((c) => String(c.id || c.tmdbId || "") === localId || (c.title && c.title.toLowerCase() === local.title?.toLowerCase()))) {
+        const localIsTv = Boolean(local.mediaType === "tv" || local.isTV);
+        if (
+          !combined.some((c) => {
+            const cId = String(c.id || c.tmdbId || "");
+            const cIsTv = Boolean(c.mediaType === "tv" || c.isTV);
+            return cId === localId && cIsTv === localIsTv;
+          })
+        ) {
           combined.push(local);
         }
       }
@@ -905,11 +912,17 @@ function getCleanMovieSynopsis(movie, genres = []) {
     }
 
     if (movieId) {
-      const found = movies.find((m) => String(m.id) === String(movieId));
+      const modalType = searchParams.get("type") || undefined;
+      const found = movies.find((m) => {
+        if (String(m.id) !== String(movieId)) return false;
+        if (!modalType) return true;
+        const mIsTv = Boolean(m.mediaType === "tv" || m.isTV);
+        return modalType === "tv" ? mIsTv : !mIsTv;
+      });
       if (found) {
         handleSelectMovie(found);
       } else {
-        getMovieById(movieId)
+        getMovieById(movieId, modalType)
           .then((data) => {
             if (data) handleSelectMovie(data);
           })
@@ -1625,7 +1638,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
 
                 <button
                   className="btn-secondary"
-                  onClick={() => toggleWatchlist(selectedMovie.id)}
+                  onClick={() => toggleWatchlist(selectedMovie)}
                 >
                   {isSaved(selectedMovie.id) ? (
                     <Check size={18} />

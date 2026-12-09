@@ -339,16 +339,18 @@ async function searchMultimedia(query) {
     for (const item of data.results || []) {
       if (item.media_type === "movie" || item.media_type === "tv") {
         const normalized = normalizeMovie(item, { media_type: item.media_type });
-        if (normalized && !seenIds.has(String(normalized.id))) {
-          seenIds.add(String(normalized.id));
+        const key = normalized ? `${normalized.mediaType}:${normalized.id}` : "";
+        if (normalized && !seenIds.has(key)) {
+          seenIds.add(key);
           items.push(normalized);
         }
       } else if (item.media_type === "person" && Array.isArray(item.known_for)) {
         for (const work of item.known_for) {
           if (work.media_type === "movie" || work.media_type === "tv") {
             const normalized = normalizeMovie(work, { media_type: work.media_type });
-            if (normalized && !seenIds.has(String(normalized.id))) {
-              seenIds.add(String(normalized.id));
+            const key = normalized ? `${normalized.mediaType}:${normalized.id}` : "";
+            if (normalized && !seenIds.has(key)) {
+              seenIds.add(key);
               items.push(normalized);
             }
           }
@@ -611,12 +613,15 @@ async function discoverByGenre(genreName) {
     );
 
     const map = new Map();
-    catalogueMatches.forEach((item) => map.set(String(item.id), item));
+    const keyOf = (item) => `${item.mediaType === "tv" || item.isTV ? "tv" : "movie"}:${item.id}`;
+    catalogueMatches.forEach((item) => map.set(keyOf(item), item));
     moviesList.forEach((item) => {
-      if (!map.has(String(item.id))) map.set(String(item.id), item);
+      const k = keyOf(item);
+      if (!map.has(k)) map.set(k, item);
     });
     tvList.forEach((item) => {
-      if (!map.has(String(item.id))) map.set(String(item.id), item);
+      const k = keyOf(item);
+      if (!map.has(k)) map.set(k, item);
     });
 
     return Array.from(map.values());

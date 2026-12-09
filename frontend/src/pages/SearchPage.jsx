@@ -164,13 +164,15 @@ export default function SearchPage() {
           });
         }
         if (Array.isArray(results) && results.length > 0) {
-          // Merge deduplicated
+          // Merge deduplicated by mediaType + id so TV and Movie sharing an ID never collide
           const seen = new Set();
           const merged = [];
           for (const item of [...results, ...immediateMatches]) {
             const id = String(item.id || item.tmdbId || "");
-            if (id && !seen.has(id)) {
-              seen.add(id);
+            const typePrefix = item.mediaType === "tv" || item.isTV ? "tv" : "movie";
+            const key = `${typePrefix}:${id}`;
+            if (id && !seen.has(key)) {
+              seen.add(key);
               merged.push(item);
             }
           }

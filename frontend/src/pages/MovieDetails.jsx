@@ -124,31 +124,58 @@ function MovieDetails() {
   );
 
   const isStreamingQuery = searchParams.get("play") === "true";
-  const [movie, setMovie] = useState(() => {
-    // 0. Instant in-memory cache (from card hover prefetch or prior visit)
-    const initialType =
-      searchParams.get("type") ||
-      location.state?.mediaType ||
-      (location.state?.isTV ? "tv" : undefined);
-    const memCached = getCachedMediaDetails(id, initialType);
-    if (memCached) return memCached;
+  const initialRequestedType =
+    searchParams.get("type") ||
+    location.state?.mediaType ||
+    (location.state?.isTV ? "tv" : undefined);
 
-    // 0b. Instant full details cache from sessionStorage
-    try {
-      const cachedDetails = sessionStorage.getItem(`cineverse_details_${id}`);
-      if (cachedDetails) {
-        const parsed = JSON.parse(cachedDetails);
-        if (parsed && String(parsed.id || parsed.tmdbId) === String(id)) {
+  const matchesType = (item, targetType) => {
+    if (!item || !targetType) return true;
+    const itemIsTv = Boolean(item.mediaType === "tv" || item.isTV);
+    return targetType === "tv" ? itemIsTv : !itemIsTv;
+  };
+
+  const readTypedDetailsSession = (targetId, targetType) => {
+    const keys = targetType
+      ? [`cineverse_details_${targetType === "tv" ? "tv" : "movie"}_${targetId}`, `cineverse_details_${targetId}`]
+      : [`cineverse_details_movie_${targetId}`, `cineverse_details_tv_${targetId}`, `cineverse_details_${targetId}`];
+    for (const k of keys) {
+      try {
+        const raw = sessionStorage.getItem(k);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (
+          parsed &&
+          String(parsed.id || parsed.tmdbId) === String(targetId) &&
+          matchesType(parsed, targetType) &&
+          parsed.detailsVersion === 2 &&
+          !parsed.isFallback
+        ) {
           return parsed;
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
+    return null;
+  };
 
-    // 1. Instant state from navigation
-    if (location.state?.movie && String(location.state.movie.id) === String(id)) {
+  const [movie, setMovie] = useState(() => {
+    // 0. Instant in-memory cache (from card hover prefetch or prior visit)
+    const memCached = getCachedMediaDetails(id, initialRequestedType);
+    if (memCached) return memCached;
+
+    // 0b. Instant full details cache from sessionStorage (matched by media type)
+    const sessionDetails = readTypedDetailsSession(id, initialRequestedType);
+    if (sessionDetails) return sessionDetails;
+
+    // 1. Instant state from navigation (must match requested type if specified)
+    if (
+      location.state?.movie &&
+      String(location.state.movie.id) === String(id) &&
+      matchesType(location.state.movie, initialRequestedType)
+    ) {
       return location.state.movie;
     }
-    // 2. Instant cache from catalogue
+    // 2. Instant cache from catalogue (must match requested type if specified)
     try {
       const raw =
         sessionStorage.getItem("cineverse_catalogue_cache_v2") ||
@@ -159,7 +186,9 @@ function MovieDetails() {
         const parsed = JSON.parse(raw);
         const list = parsed.movies || [];
         const found = list.find(
-          (m) => String(m.id) === String(id) || String(m.tmdbId) === String(id)
+          (m) =>
+            (String(m.id) === String(id) || String(m.tmdbId) === String(id)) &&
+            matchesType(m, initialRequestedType)
         );
         if (found) return found;
       }
@@ -168,16 +197,12 @@ function MovieDetails() {
   });
 
   const [isDetailsLoaded, setIsDetailsLoaded] = useState(() => {
-    try {
-      const cachedDetails = sessionStorage.getItem(`cineverse_details_${id}`);
-      if (cachedDetails) {
-        const parsed = JSON.parse(cachedDetails);
-        if (parsed && Array.isArray(parsed.cast) && parsed.cast.length > 0) return true;
-      }
-    } catch (_) {}
-    return false;
+    const parsed = readTypedDetailsSession(id, initialRequestedType);
+    return Boolean(parsed && Array.isArray(parsed.cast) && parsed.cast.length > 0);
   });
 
+  // Catalogue data can render the page immediately; cast, episodes, and similar
+  // sections remain in their own loading state until the details request wins.
   const [loading, setLoading] = useState(() => !movie);
   const [error, setError] = useState("");
   const [showPlayer, setShowPlayer] = useState(() => isStreamingQuery);
@@ -448,12 +473,15 @@ function MovieDetails() {
   }, []);
 
   const displayCast = useMemo(() => {
+    // Do not replace a still-loading API response with unrelated cast data.
+    // The existing skeleton remains visible until details are complete.
+    if (!isDetailsLoaded) return [];
     if (movie?.cast && Array.isArray(movie.cast) && movie.cast.length > 0) {
       return movie.cast;
     }
     const title = movie?.title || movie?.name || location.state?.title || location.state?.movie?.title || "";
     return getFallbackCast(title, id);
-  }, [movie?.cast, movie?.title, movie?.name, location.state?.title, location.state?.movie?.title, id]);
+  }, [movie?.cast, movie?.title, movie?.name, location.state?.title, location.state?.movie?.title, id, isDetailsLoaded]);
 
   // Quietly prefetch top 4 billed cast profiles so clicking any actor opens instantly
   useEffect(() => {
@@ -467,6 +495,7 @@ function MovieDetails() {
   }, [displayCast]);
 
   const displaySimilar = useMemo(() => {
+    if (!isDetailsLoaded) return [];
     const currentId = String(movie?.id || movie?.tmdbId || id);
     const otherCollectionParts = (collectionData?.parts || []).filter(
       (part) => String(part.id || part.tmdbId) !== currentId
@@ -510,14 +539,19 @@ function MovieDetails() {
       return baseSimilar;
     }
     return fallbackCatalogueMovies.filter((m) => String(m.id || m.tmdbId) !== String(id)).slice(0, 8);
-  }, [movie?.similar, movie?.genres, movie?.genre, movie?.id, movie?.tmdbId, id, collectionData, universeMovies, fallbackCatalogueMovies]);
+  }, [movie?.similar, movie?.genres, movie?.genre, movie?.id, movie?.tmdbId, id, collectionData, universeMovies, fallbackCatalogueMovies, isDetailsLoaded]);
 
   const displayBudget = movie?.budget || KNOWN_FINANCIALS[String(movie?.id || id)]?.budget || null;
   const displayRevenue = movie?.revenue || KNOWN_FINANCIALS[String(movie?.id || id)]?.revenue || null;
 
   useEffect(() => {
+    let active = true;
     window.scrollTo({ top: 0, behavior: "instant" });
-    if (!movie) {
+    setIsDetailsLoaded(false);
+    if (!movie || !matchesType(movie, requestedType)) {
+      if (movie && !matchesType(movie, requestedType)) {
+        setMovie(null);
+      }
       setLoading(true);
     }
     setError("");
@@ -527,11 +561,34 @@ function MovieDetails() {
     }
     setShowTrailer(false);
 
-    const fetcher = requestedType === "tv" ? getTVShowById(id) : getMovieById(id, requestedType);
+    const loadDetails = async () => {
+      // Cards already carry the media type in navigation state. Passing it
+      // explicitly avoids the backend's expensive movie-vs-TV catalogue scan.
+      const stateIsTv = Boolean(
+        location.state?.isTV ||
+        location.state?.mediaType === "tv" ||
+        location.state?.movie?.isTV ||
+        location.state?.movie?.mediaType === "tv"
+      );
+      const fetchType = requestedType || (stateIsTv ? "tv" : undefined);
+      const getDetails = () => fetchType === "tv"
+        ? getTVShowById(id)
+        : getMovieById(id, fetchType);
+      let data = await getDetails();
 
-    fetcher
+      // A catalogue snapshot is useful for first paint, but it is not a
+      // details response. Retry once so a short provider/API hiccup does not
+      // permanently leave the page on cast/episode fallbacks.
+      if (data?.isFallback) {
+        await new Promise((resolve) => window.setTimeout(resolve, 900));
+        data = await getDetails();
+      }
+      return data;
+    };
+
+    loadDetails()
       .then((data) => {
-        if (!data) return;
+        if (!data || !active) return;
         const isTv = Boolean(
           requestedType === "tv" ||
           data.mediaType === "tv" ||
@@ -542,6 +599,8 @@ function MovieDetails() {
 
         const normalizedData = {
           ...data,
+          isFallback: Boolean(data.isFallback),
+          detailsVersion: data.isFallback ? 0 : 2,
           cast: (data.cast && data.cast.length > 0) ? data.cast : getFallbackCast(data.title || data.name, id),
           similar: (data.similar && data.similar.length > 0) ? data.similar : getFallbackSimilar(id, data.genres || [data.genre]),
           budget: data.budget || KNOWN_FINANCIALS[String(data.id || id)]?.budget || null,
@@ -565,7 +624,11 @@ function MovieDetails() {
           });
         }
         try {
-          sessionStorage.setItem(`cineverse_details_${id}`, JSON.stringify(normalizedData));
+          sessionStorage.setItem(
+            `cineverse_details_${isTv ? "tv" : "movie"}_${id}`,
+            JSON.stringify(normalizedData)
+          );
+          sessionStorage.removeItem(`cineverse_details_${id}`);
         } catch (_) {}
 
         if (isTv) {
@@ -658,8 +721,12 @@ function MovieDetails() {
         });
       })
       .finally(() => {
-        setLoading(false);
+        if (active) setLoading(false);
       });
+
+    return () => {
+      active = false;
+    };
   }, [id, requestedType]);
 
   // Automatic playback restoration on page reload
@@ -707,23 +774,15 @@ function MovieDetails() {
     }
 
     let active = true;
-    getTVSeasonEpisodes(id, selectedSeason)
+    const loadEpisodes = () => getTVSeasonEpisodes(id, selectedSeason);
+    loadEpisodes()
       .then((data) => {
         if (!active) return;
         if (data && data.length > 0) {
-          const nextIsFallback = data.every((ep) => ep.isFallback);
-          setEpisodes((prev) => {
-            const prevHasReal = Array.isArray(prev) && prev.length > 0 && prev.some((ep) => !ep.isFallback);
-            if (prevHasReal && nextIsFallback) {
-              return prev;
-            }
-            return data;
-          });
-          if (!nextIsFallback) {
-            try {
-              sessionStorage.setItem(`cineverse_episodes_${id}_s${selectedSeason}`, JSON.stringify(data));
-            } catch (_) {}
-          }
+          setEpisodes(data);
+          try {
+            sessionStorage.setItem(`cineverse_episodes_${id}_s${selectedSeason}`, JSON.stringify(data));
+          } catch (_) {}
           const urlEp = Number(searchParams.get("episode"));
           setSelectedEpisode((current) => {
             const candidate = current || urlEp || 1;
@@ -735,29 +794,9 @@ function MovieDetails() {
       })
       .catch(() => {
         if (!active) return;
-        const urlEp = Number(searchParams.get("episode"));
-        setEpisodes((prev) => {
-          if (Array.isArray(prev) && prev.length > 0 && prev.some((ep) => !ep.isFallback)) {
-            return prev;
-          }
-          const currentSeasonObj = (movie?.seasons || []).find((s) => Number(s.season_number ?? s.seasonNumber) === Number(selectedSeason));
-          const epCount = Math.max(Number(currentSeasonObj?.episode_count ?? currentSeasonObj?.episodeCount) || 12, urlEp || 12);
-          return Array.from({ length: epCount }, (_, i) => ({
-            id: `s${selectedSeason}e${i + 1}`,
-            name: `Episode ${i + 1}`,
-            episodeNumber: i + 1,
-            episode_number: i + 1,
-            seasonNumber: selectedSeason,
-            season_number: selectedSeason,
-            overview: `Episode ${i + 1} of Season ${selectedSeason}.`,
-            still: movie?.backdrop || movie?.poster,
-            still_path: movie?.backdrop || movie?.poster,
-            rating: movie?.rating || 8.0,
-            runtime: 45,
-            isFallback: true,
-          }));
-        });
-        setSelectedEpisode((current) => (urlEp > 0 ? urlEp : current || 1));
+        // Keep already loaded real episodes. If the first request fails, leave
+        // the section in its loading/empty state instead of fabricating data.
+        setEpisodes((prev) => (Array.isArray(prev) && prev.some((ep) => !ep.isFallback) ? prev : []));
       });
 
     return () => { active = false; };
