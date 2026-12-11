@@ -45,6 +45,8 @@ const loadMovieReelsPage = () => import("./pages/MovieReelsPage");
 const loadAnimePage = () => import("./pages/AnimePage");
 const loadActorPage = () => import("./pages/ActorPage");
 const loadActorsFeedPage = () => import("./pages/ActorsFeedPage");
+const loadOttPage = () => import("./pages/OttPage");
+const loadOttSearchPage = () => import("./pages/OttSearchPage");
 
 const MovieDetails = lazyWithRetry(loadMovieDetails);
 const SearchPage = lazyWithRetry(loadSearchPage);
@@ -54,6 +56,8 @@ const MovieReelsPage = lazyWithRetry(loadMovieReelsPage);
 const AnimePage = lazyWithRetry(loadAnimePage);
 const ActorPage = lazyWithRetry(loadActorPage);
 const ActorsFeedPage = lazyWithRetry(loadActorsFeedPage);
+const OttPage = lazyWithRetry(loadOttPage);
+const OttSearchPage = lazyWithRetry(loadOttSearchPage);
 
 function RouteLoadingFallback() {
   return (
@@ -172,6 +176,8 @@ function AppRoutes() {
               <Route path="/anime" element={<AnimePage />} />
               <Route path="/actor/:id" element={<ActorPage />} />
               <Route path="/following" element={<ActorsFeedPage />} />
+              <Route path="/ott/:slug" element={<OttPage />} />
+              <Route path="/ott/:slug/search" element={<OttSearchPage />} />
               <Route path="/login" element={<AuthPage mode="login" />} />
               <Route path="/register" element={<AuthPage mode="register" />} />
 

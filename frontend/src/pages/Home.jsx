@@ -29,6 +29,7 @@ import CinematicSplashScreen from "../components/common/CinematicSplashScreen";
 import { useLibrary } from "../hooks/useLibrary";
 import { useMovies } from "../hooks/useMovies";
 import { useAuth } from "../context/AuthContext";
+import { OTT_PROVIDERS, getOttLogoUrl } from "../data/ottProviders";
 import { searchMovies, getMovieById, getTVShowById, getTVSeasonEpisodes, getMoviesByGenre, getMovieRecommendations, getCuratedRecommendations, recordUserStreamingActivity } from "../services/movieService";
 import "../components/hero/HeroSlideshow.css";
 
@@ -1355,6 +1356,48 @@ function getCleanMovieSynopsis(movie, genres = []) {
               {/* Web-series focused home rows */}
           {!searchQuery && activeGenre === "All" && activeTab === "Home" && (
             <>
+              {/* Streaming Platforms / OTT Hubs */}
+              <section className="movie-section ott-showcase-section" id="ott-platforms" aria-label="Streaming Platforms">
+                <div className="movie-section-header">
+                  <div className="movie-section-heading">
+                    <div>
+                      <h2 className="movie-section-title">Streaming Platforms</h2>
+                      <p className="movie-section-subtitle">
+                        Open any OTT hub for exclusive movies, web series, anime &amp; platform search
+                      </p>
+                    </div>
+                    <span className="movie-section-count">{OTT_PROVIDERS.length} platforms</span>
+                  </div>
+                </div>
+
+                <div className="ott-showcase-grid">
+                  {OTT_PROVIDERS.map((provider) => (
+                    <button
+                      key={provider.slug}
+                      type="button"
+                      className="ott-platform-card"
+                      style={{ "--ott-accent": provider.accent }}
+                      onClick={() => navigate(`/ott/${provider.slug}`)}
+                      aria-label={`Browse ${provider.name} movies, series and anime`}
+                    >
+                      <div className="ott-platform-logo-wrap">
+                        <img
+                          src={getOttLogoUrl(provider)}
+                          alt={`${provider.name} logo`}
+                          loading="eager"
+                          decoding="async"
+                        />
+                      </div>
+                      <div className="ott-platform-meta">
+                        <span className="ott-platform-name">{provider.name}</span>
+                        <span className="ott-platform-tagline">{provider.tagline}</span>
+                      </div>
+                      <ChevronRight size={18} className="ott-platform-arrow" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </section>
+
               {continueWatchingMovies.length > 0 && (
                 <MovieRow
                   id="continue-watching"

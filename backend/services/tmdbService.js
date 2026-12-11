@@ -1047,6 +1047,401 @@ async function getMovieReels(offset = 0, limit = 8) {
   };
 }
 
+const OTT_PROVIDER_CONFIG = {
+  netflix: {
+    slug: "netflix",
+    name: "Netflix",
+    providerId: 8,
+    matchProviderIds: [8, 1796, 175],
+    region: "IN",
+    fallbackRegion: "US",
+  },
+  "prime-video": {
+    slug: "prime-video",
+    name: "Prime Video",
+    providerId: 119,
+    matchProviderIds: [119, 9, 2100, 613, 10],
+    region: "IN",
+    fallbackRegion: "US",
+  },
+  "disney-plus": {
+    slug: "disney-plus",
+    name: "Disney+",
+    providerId: 337,
+    matchProviderIds: [337, 2336, 508],
+    region: "US",
+    fallbackRegion: "IN",
+  },
+  jiohotstar: {
+    slug: "jiohotstar",
+    name: "JioHotstar",
+    providerId: 2336,
+    matchProviderIds: [2336, 337, 122],
+    region: "IN",
+    fallbackRegion: "US",
+  },
+  "apple-tv": {
+    slug: "apple-tv",
+    name: "Apple TV+",
+    providerId: 350,
+    matchProviderIds: [350, 2243],
+    region: "IN",
+    fallbackRegion: "US",
+  },
+  max: {
+    slug: "max",
+    name: "HBO Max",
+    providerId: 1899,
+    matchProviderIds: [1899, 1825, 384],
+    region: "US",
+    fallbackRegion: "US",
+  },
+  hulu: {
+    slug: "hulu",
+    name: "Hulu",
+    providerId: 15,
+    matchProviderIds: [15],
+    region: "US",
+    fallbackRegion: "US",
+  },
+  crunchyroll: {
+    slug: "crunchyroll",
+    name: "Crunchyroll",
+    providerId: 283,
+    matchProviderIds: [283, 1968],
+    region: "IN",
+    fallbackRegion: "US",
+  },
+};
+
+const ottCatalogCache = new Map();
+
+function buildSortParam(mediaType, sortKey) {
+  if (sortKey === "newest") {
+    return mediaType === "tv" ? "first_air_date.desc" : "primary_release_date.desc";
+  }
+  if (sortKey === "top_rated") {
+    return "vote_average.desc";
+  }
+  return "popularity.desc";
+}
+
+function dedupeByTypeAndId(items = []) {
+  const seen = new Set();
+  const out = [];
+  for (const item of items) {
+    if (!item || !item.id) continue;
+    const typeKey = item.mediaType === "tv" || item.isTV ? "tv" : "movie";
+    const key = `${typeKey}:${item.id}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+async function getOttCatalog(slug) {
+  const config = OTT_PROVIDER_CONFIG[String(slug || "").toLowerCase().trim()];
+  if (!config) {
+    throw new Error(`Unsupported OTT platform: ${slug}`);
+  }
+
+  const cached = ottCatalogCache.get(config.slug);
+  if (cached && Date.now() - cached.timestamp < cache.ttl) {
+    return cached.data;
+  }
+
+  const baseParams = {
+    with_watch_providers: config.providerId,
+    watch_region: config.region,
+  };
+
+  const [
+    popMoviesData,
+    topMoviesData,
+    popTvData,
+    topTvData,
+    animeTvData,
+    animeMoviesData,
+  ] = await Promise.all([
+    tmdbRequest("/discover/movie", { ...baseParams, sort_by: "popularity.desc", page: 1 }).catch(() => ({ results: [] })),
+    tmdbRequest("/discover/movie", { ...baseParams, sort_by: "vote_average.desc", "vote_count.gte": 120, page: 1 }).catch(() => ({ results: [] })),
+    tmdbRequest("/discover/tv", { ...baseParams, sort_by: "popularity.desc", page: 1 }).catch(() => ({ results: [] })),
+    tmdbRequest("/discover/tv", { ...baseParams, sort_by: "vote_average.desc", "vote_count.gte": 80, page: 1 }).catch(() => ({ results: [] })),
+    tmdbRequest("/discover/tv", { ...baseParams, with_genres: 16, sort_by: "popularity.desc", page: 1 }).catch(() => ({ results: [] })),
+    tmdbRequest("/discover/movie", { ...baseParams, with_genres: 16, sort_by: "popularity.desc", page: 1 }).catch(() => ({ results: [] })),
+  ]);
+
+  const popularMovies = (popMoviesData.results || [])
+    .filter((m) => m && m.poster_path)
+    .map((m) => normalizeMovie(m, { media_type: "movie" }));
+  const topRatedMovies = (topMoviesData.results || [])
+    .filter((m) => m && m.poster_path)
+    .map((m) => normalizeMovie(m, { media_type: "movie" }));
+  const popularSeries = (popTvData.results || [])
+    .filter((t) => t && t.poster_path)
+    .map((t) => normalizeMovie(t, { media_type: "tv" }));
+  const topRatedSeries = (topTvData.results || [])
+    .filter((t) => t && t.poster_path)
+    .map((t) => normalizeMovie(t, { media_type: "tv" }));
+  const animeSeries = (animeTvData.results || [])
+    .filter((t) => t && t.poster_path)
+    .map((t) => normalizeMovie(t, { media_type: "tv", defaultGenre: "Animation" }));
+  const animeMovies = (animeMoviesData.results || [])
+    .filter((m) => m && m.poster_path)
+    .map((m) => normalizeMovie(m, { media_type: "movie", defaultGenre: "Animation" }));
+
+  const anime = dedupeByTypeAndId([...animeSeries, ...animeMovies]).sort(
+    (a, b) => b.popularity - a.popularity
+  );
+  const trending = dedupeByTypeAndId([...popularMovies, ...popularSeries]).sort(
+    (a, b) => b.popularity - a.popularity
+  );
+  const criticallyAcclaimed = dedupeByTypeAndId([...topRatedMovies, ...topRatedSeries]).sort(
+    (a, b) => parseFloat(b.rating) - parseFloat(a.rating)
+  );
+  const top10 = trending.slice(0, 10).map((item, idx) => ({
+    ...item,
+    rank: idx + 1,
+    isTop10: true,
+  }));
+
+  const featuredPool = trending.filter(
+    (m) =>
+      m.backdrop &&
+      !m.backdrop.includes("unsplash") &&
+      m.description &&
+      m.description.length >= 40
+  );
+  const featured = (featuredPool.length >= 4 ? featuredPool : trending).slice(0, 6).map((m) => ({
+    ...m,
+    featured: true,
+  }));
+
+  await Promise.all(
+    featured.map(async (m) => {
+      try {
+        const endpoint = m.isTV ? `/tv/${m.id}/videos` : `/movie/${m.id}/videos`;
+        const videoData = await tmdbRequest(endpoint, {
+          language: "en-US",
+          include_video_language: "en,null",
+        });
+        const trailerVideo = pickBestEnglishTrailer(videoData.results);
+        if (trailerVideo?.key) {
+          m.trailerKey = trailerVideo.key;
+          m.trailerUrl = `https://www.youtube.com/embed/${trailerVideo.key}?autoplay=1&mute=0`;
+        }
+      } catch (_) {}
+    })
+  );
+
+  const categories = [
+    top10.length > 0 && {
+      id: `ott-${config.slug}-top10`,
+      title: `Top 10 on ${config.name}`,
+      subtitle: `Most watched movies and series streaming on ${config.name}`,
+      isTop10: true,
+      movies: top10,
+    },
+    popularMovies.length > 0 && {
+      id: `ott-${config.slug}-movies`,
+      title: `Movies on ${config.name}`,
+      subtitle: `Featured films available to stream on ${config.name}`,
+      movies: popularMovies,
+    },
+    popularSeries.length > 0 && {
+      id: `ott-${config.slug}-series`,
+      title: `Web Series on ${config.name}`,
+      subtitle: `Binge-worthy shows streaming on ${config.name}`,
+      movies: popularSeries,
+    },
+    anime.length > 0 && {
+      id: `ott-${config.slug}-anime`,
+      title: `Anime & Animation on ${config.name}`,
+      subtitle: `Animated series and films included on ${config.name}`,
+      movies: anime,
+    },
+    criticallyAcclaimed.length > 0 && {
+      id: `ott-${config.slug}-top-rated`,
+      title: `Critically Acclaimed on ${config.name}`,
+      subtitle: `Highest rated titles streaming on ${config.name}`,
+      movies: criticallyAcclaimed,
+    },
+  ].filter(Boolean);
+
+  const allTitles = dedupeByTypeAndId([
+    ...trending,
+    ...criticallyAcclaimed,
+    ...anime,
+  ]);
+
+  const payload = {
+    provider: config,
+    featured,
+    categories,
+    movies: popularMovies,
+    series: popularSeries,
+    anime,
+    allTitles,
+  };
+
+  ottCatalogCache.set(config.slug, { data: payload, timestamp: Date.now() });
+  return payload;
+}
+
+async function discoverOttCatalog(slug, options = {}) {
+  const config = OTT_PROVIDER_CONFIG[String(slug || "").toLowerCase().trim()];
+  if (!config) {
+    throw new Error(`Unsupported OTT platform: ${slug}`);
+  }
+
+  const category = String(options.category || "all").toLowerCase();
+  const genreName = String(options.genre || "All").trim();
+  const sort = String(options.sort || "popular").toLowerCase();
+  const page = Math.max(1, Math.min(Number(options.page) || 1, 5));
+
+  const genreKey = genreName.toLowerCase();
+  const genreInfo = genreKey !== "all" ? GENRE_MAP[genreKey] : null;
+  const voteMin = sort === "top_rated" ? { "vote_count.gte": 40 } : {};
+
+  const buildMovieParams = () => {
+    const genreIds = [];
+    if (category === "anime") genreIds.push(16);
+    if (genreInfo?.movieId && !genreIds.includes(genreInfo.movieId)) {
+      genreIds.push(genreInfo.movieId);
+    }
+    return {
+      with_watch_providers: config.providerId,
+      watch_region: config.region,
+      sort_by: buildSortParam("movie", sort),
+      page,
+      ...voteMin,
+      ...(genreIds.length ? { with_genres: genreIds.join(",") } : {}),
+    };
+  };
+
+  const buildTvParams = () => {
+    const genreIds = [];
+    if (category === "anime") genreIds.push(16);
+    if (genreInfo?.tvId && !genreIds.includes(genreInfo.tvId)) {
+      genreIds.push(genreInfo.tvId);
+    }
+    return {
+      with_watch_providers: config.providerId,
+      watch_region: config.region,
+      sort_by: buildSortParam("tv", sort),
+      page,
+      ...voteMin,
+      ...(genreIds.length ? { with_genres: genreIds.join(",") } : {}),
+    };
+  };
+
+  const includeMovies = category === "all" || category === "movies" || category === "anime";
+  const includeTv = category === "all" || category === "series" || category === "anime";
+
+  const [movieData, tvData] = await Promise.all([
+    includeMovies
+      ? tmdbRequest("/discover/movie", buildMovieParams()).catch(() => ({ results: [] }))
+      : Promise.resolve({ results: [] }),
+    includeTv
+      ? tmdbRequest("/discover/tv", buildTvParams()).catch(() => ({ results: [] }))
+      : Promise.resolve({ results: [] }),
+  ]);
+
+  const movieItems = (movieData.results || [])
+    .filter((m) => m && m.poster_path)
+    .map((m) => normalizeMovie(m, { media_type: "movie" }));
+  const tvItems = (tvData.results || [])
+    .filter((t) => t && t.poster_path)
+    .map((t) => normalizeMovie(t, { media_type: "tv" }));
+
+  const merged = dedupeByTypeAndId([...movieItems, ...tvItems]);
+  if (sort === "newest") {
+    merged.sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
+  } else if (sort === "top_rated") {
+    merged.sort((a, b) => parseFloat(b.rating) - parseFloat(a.rating));
+  } else {
+    merged.sort((a, b) => b.popularity - a.popularity);
+  }
+  return merged;
+}
+
+function itemHasProvider(watchData, config) {
+  const results = watchData?.results || {};
+  const idSet = new Set(config.matchProviderIds || [config.providerId]);
+  const regionsToCheck = [config.region, config.fallbackRegion, "US", "IN"].filter(Boolean);
+  for (const reg of regionsToCheck) {
+    const entry = results[reg];
+    if (!entry) continue;
+    const pools = [
+      ...(entry.flatrate || []),
+      ...(entry.free || []),
+      ...(entry.ads || []),
+    ];
+    if (pools.some((p) => idSet.has(Number(p.provider_id)))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function searchOttCatalog(slug, query, category = "all") {
+  const config = OTT_PROVIDER_CONFIG[String(slug || "").toLowerCase().trim()];
+  if (!config) {
+    throw new Error(`Unsupported OTT platform: ${slug}`);
+  }
+  const cleanQuery = String(query || "").trim();
+  const cat = String(category || "all").toLowerCase();
+
+  if (!cleanQuery) {
+    return discoverOttCatalog(config.slug, { category: cat });
+  }
+
+  const [multiData, catalog] = await Promise.all([
+    tmdbRequest("/search/multi", { query: cleanQuery, include_adult: false }).catch(() => ({ results: [] })),
+    getOttCatalog(config.slug).catch(() => null),
+  ]);
+
+  const rawCandidates = (multiData.results || [])
+    .filter((item) => {
+      if (!item || !item.id || !item.poster_path) return false;
+      if (item.media_type !== "movie" && item.media_type !== "tv") return false;
+      if (cat === "movies" && item.media_type !== "movie") return false;
+      if (cat === "series" && item.media_type !== "tv") return false;
+      if (cat === "anime" && !(item.genre_ids || []).includes(16)) return false;
+      return true;
+    })
+    .slice(0, 14);
+
+  const verified = await Promise.all(
+    rawCandidates.map(async (item) => {
+      try {
+        const providerEndpoint = item.media_type === "tv"
+          ? `/tv/${item.id}/watch/providers`
+          : `/movie/${item.id}/watch/providers`;
+        const wp = await tmdbRequest(providerEndpoint);
+        if (!itemHasProvider(wp, config)) return null;
+        return normalizeMovie(item, { media_type: item.media_type });
+      } catch (_) {
+        return null;
+      }
+    })
+  );
+
+  const qLower = cleanQuery.toLowerCase();
+  const localCatalogMatches = (catalog?.allTitles || []).filter((item) => {
+    const titleMatch = (item.title || "").toLowerCase().includes(qLower);
+    if (!titleMatch) return false;
+    if (cat === "movies" && (item.mediaType === "tv" || item.isTV)) return false;
+    if (cat === "series" && item.mediaType !== "tv" && !item.isTV) return false;
+    if (cat === "anime" && !(item.genres || []).some((g) => g.toLowerCase() === "animation")) return false;
+    return true;
+  });
+
+  return dedupeByTypeAndId([...verified.filter(Boolean), ...localCatalogMatches]);
+}
+
 module.exports = {
   searchMovies,
   searchMultimedia,
@@ -1067,4 +1462,7 @@ module.exports = {
   discoverByGenre,
   getNetflixCatalogue,
   getMovieReels,
+  getOttCatalog,
+  discoverOttCatalog,
+  searchOttCatalog,
 };

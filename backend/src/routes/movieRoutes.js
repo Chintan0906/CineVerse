@@ -11,6 +11,9 @@ const {
   getTVSeasonEpisodes,
   discoverByGenre,
   getMovieReels,
+  getOttCatalog,
+  discoverOttCatalog,
+  searchOttCatalog,
 } = require("../../services/tmdbService");
 const { requestMovieReels } = require("../../services/kinoCheckService");
 
@@ -142,6 +145,41 @@ router.get("/genre/:genre", async (req, res) => {
       success: false,
       message: "Unable to filter movies by genre.",
     });
+  }
+});
+
+// GET /api/movies/ott/:slug/discover?category=all&genre=All&sort=popular&page=1
+router.get("/ott/:slug/discover", async (req, res) => {
+  try {
+    const results = await discoverOttCatalog(req.params.slug, req.query);
+    res.json({ success: true, count: results.length, data: results });
+  } catch (error) {
+    console.error("OTT discover error:", error.message);
+    res.status(404).json({ success: false, message: error.message || "OTT platform not found.", data: [] });
+  }
+});
+
+// GET /api/movies/ott/:slug/search?q=query&category=all
+router.get("/ott/:slug/search", async (req, res) => {
+  try {
+    const query = String(req.query.q || "").trim();
+    const category = String(req.query.category || "all").trim();
+    const results = await searchOttCatalog(req.params.slug, query, category);
+    res.json({ success: true, count: results.length, data: results });
+  } catch (error) {
+    console.error("OTT search error:", error.message);
+    res.status(404).json({ success: false, message: error.message || "OTT search failed.", data: [] });
+  }
+});
+
+// GET /api/movies/ott/:slug
+router.get("/ott/:slug", async (req, res) => {
+  try {
+    const payload = await getOttCatalog(req.params.slug);
+    res.json({ success: true, ...payload });
+  } catch (error) {
+    console.error("OTT catalogue error:", error.message);
+    res.status(404).json({ success: false, message: error.message || "OTT platform not found." });
   }
 });
 
