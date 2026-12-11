@@ -15,6 +15,7 @@ const ANIME_FILTERS = [
   { id: "All", label: "All Anime" },
   { id: "Action", label: "Action & Shonen" },
   { id: "Fantasy", label: "Fantasy & Sci-Fi" },
+  { id: "Romance", label: "Romance Anime" },
   { id: "Movies", label: "Anime Movies" },
   { id: "TopRated", label: "Top Rated" },
 ];
@@ -185,6 +186,7 @@ function AnimePage() {
     if (!catalog || activeFilter === "All") return [];
     if (activeFilter === "Action") return catalog.action || [];
     if (activeFilter === "Fantasy") return catalog.fantasy || [];
+    if (activeFilter === "Romance") return catalog.romance || [];
     if (activeFilter === "Movies") return catalog.movies || [];
     if (activeFilter === "TopRated") return catalog.topRated || [];
     return [];

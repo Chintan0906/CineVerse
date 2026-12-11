@@ -258,6 +258,7 @@ function normalizeMovie(movie, extraProps = {}) {
     id: String(movie.id),
     tmdbId: movie.id,
     popularity: Number(movie.popularity) || 0,
+    voteCount: Number(movie.vote_count) || 0,
     title: movie.title || movie.name || "Untitled",
     year,
     rating,
@@ -538,30 +539,46 @@ async function getUpcomingMovies() {
   return (data.results || []).map((m) => normalizeMovie(m, { media_type: "movie" }));
 }
 
+// Proper TMDB numeric genre mappings for Movies & TV (no mis-mapping Romance -> plain Drama)
 const GENRE_MAP = {
-  action: { movieId: 28, tvId: 10759, name: "Action" },
-  adventure: { movieId: 12, tvId: 10759, name: "Adventure" },
-  animation: { movieId: 16, tvId: 16, name: "Animation" },
-  anime: { movieId: 16, tvId: 16, name: "Animation" },
-  comedy: { movieId: 35, tvId: 35, name: "Comedy" },
-  crime: { movieId: 80, tvId: 80, name: "Crime" },
-  documentary: { movieId: 99, tvId: 99, name: "Documentary" },
-  drama: { movieId: 18, tvId: 18, name: "Drama" },
-  family: { movieId: 10751, tvId: 10751, name: "Family" },
-  fantasy: { movieId: 14, tvId: 10765, name: "Fantasy" },
-  history: { movieId: 36, tvId: 10768, name: "History" },
-  horror: { movieId: 27, tvId: 9648, name: "Horror" },
-  music: { movieId: 10402, tvId: 10402, name: "Music" },
-  musical: { movieId: 10402, tvId: 10402, name: "Music" },
-  mystery: { movieId: 9648, tvId: 9648, name: "Mystery" },
-  romance: { movieId: 10749, tvId: 18, name: "Romance" },
-  "sci-fi": { movieId: 878, tvId: 10765, name: "Sci-Fi" },
-  "science fiction": { movieId: 878, tvId: 10765, name: "Sci-Fi" },
-  scifi: { movieId: 878, tvId: 10765, name: "Sci-Fi" },
-  thriller: { movieId: 53, tvId: 9648, name: "Thriller" },
-  war: { movieId: 10752, tvId: 10768, name: "War" },
-  western: { movieId: 37, tvId: 37, name: "Western" },
+  action: { movieId: 28, tvId: 10759, name: "Action", aliases: ["action", "action & adventure"] },
+  adventure: { movieId: 12, tvId: 10759, name: "Adventure", aliases: ["adventure", "action & adventure"] },
+  animation: { movieId: 16, tvId: 16, name: "Animation", aliases: ["animation", "anime"] },
+  anime: { movieId: 16, tvId: 16, name: "Animation", aliases: ["animation", "anime"] },
+  comedy: { movieId: 35, tvId: 35, name: "Comedy", aliases: ["comedy"] },
+  crime: { movieId: 80, tvId: 80, name: "Crime", aliases: ["crime"] },
+  documentary: { movieId: 99, tvId: 99, name: "Documentary", aliases: ["documentary"] },
+  drama: { movieId: 18, tvId: 18, name: "Drama", aliases: ["drama"] },
+  family: { movieId: 10751, tvId: 10751, name: "Family", aliases: ["family"] },
+  fantasy: { movieId: 14, tvId: 10765, name: "Fantasy", aliases: ["fantasy", "sci-fi & fantasy"] },
+  history: { movieId: 36, tvId: 10768, name: "History", aliases: ["history", "war & politics"] },
+  horror: { movieId: 27, tvId: null, name: "Horror", aliases: ["horror"] },
+  music: { movieId: 10402, tvId: 10402, name: "Music", aliases: ["music", "musical"] },
+  musical: { movieId: 10402, tvId: 10402, name: "Music", aliases: ["music", "musical"] },
+  mystery: { movieId: 9648, tvId: 9648, name: "Mystery", aliases: ["mystery"] },
+  romance: { movieId: 10749, tvId: 10749, name: "Romance", aliases: ["romance"] },
+  "sci-fi": { movieId: 878, tvId: 10765, name: "Sci-Fi", aliases: ["sci-fi", "science fiction", "sci-fi & fantasy"] },
+  "science fiction": { movieId: 878, tvId: 10765, name: "Sci-Fi", aliases: ["sci-fi", "science fiction", "sci-fi & fantasy"] },
+  scifi: { movieId: 878, tvId: 10765, name: "Sci-Fi", aliases: ["sci-fi", "science fiction", "sci-fi & fantasy"] },
+  thriller: { movieId: 53, tvId: null, name: "Thriller", aliases: ["thriller"] },
+  war: { movieId: 10752, tvId: 10768, name: "War", aliases: ["war", "war & politics"] },
+  western: { movieId: 37, tvId: 37, name: "Western", aliases: ["western"] },
 };
+
+function matchesGenreAliases(movieGenres = [], genreKey, genreInfo) {
+  const aliases = genreInfo?.aliases || [genreKey];
+  return movieGenres.some((g) => {
+    const low = String(g || "").toLowerCase().trim();
+    return aliases.some((alias) => low === alias || low.includes(alias));
+  });
+}
+
+function qualityPopularScore(item) {
+  const votes = Math.max(10, Number(item?.voteCount) || 40);
+  const rating = parseFloat(item?.rating) || 6.5;
+  const pop = Math.min(Number(item?.popularity) || 0, 120);
+  return Math.log10(votes) * 28 + rating * 6 + pop * 0.25;
+}
 
 async function discoverByGenre(genreName) {
   const key = String(genreName || "").toLowerCase().trim();
@@ -570,8 +587,10 @@ async function discoverByGenre(genreName) {
   let catalogueMatches = [];
   try {
     const catalogue = await getNetflixCatalogue();
-    catalogueMatches = (catalogue.allMovies || []).filter((m) =>
-      (m.genres || []).some((g) => g.toLowerCase() === key)
+    catalogueMatches = (catalogue.allMovies || []).filter(
+      (m) =>
+        matchesGenreAliases(m.genres || [], key, genreInfo) &&
+        (Number(m.voteCount) || 0) >= 250
     );
   } catch (_) {}
 
@@ -580,51 +599,54 @@ async function discoverByGenre(genreName) {
   }
 
   try {
-    const [moviePage1, moviePage2, tvPage1] = await Promise.all([
+    const isRomanceOrHorror = key === "romance" || key === "horror" || key === "thriller";
+    const movieMinVotes = isRomanceOrHorror ? 500 : 250;
+    const tvMinVotes = key === "romance" ? 30 : 80;
+
+    const [moviePop1, moviePop2, movieTop1, tvPop1] = await Promise.all([
       tmdbRequest("/discover/movie", {
         with_genres: genreInfo.movieId,
         sort_by: "popularity.desc",
-        "vote_count.gte": 25,
+        "vote_count.gte": movieMinVotes,
         page: 1,
       }).catch(() => ({ results: [] })),
       tmdbRequest("/discover/movie", {
         with_genres: genreInfo.movieId,
         sort_by: "popularity.desc",
-        "vote_count.gte": 25,
+        "vote_count.gte": movieMinVotes,
         page: 2,
+      }).catch(() => ({ results: [] })),
+      tmdbRequest("/discover/movie", {
+        with_genres: genreInfo.movieId,
+        sort_by: "vote_average.desc",
+        "vote_count.gte": 1500,
+        page: 1,
       }).catch(() => ({ results: [] })),
       genreInfo.tvId
         ? tmdbRequest("/discover/tv", {
             with_genres: genreInfo.tvId,
             sort_by: "popularity.desc",
-            "vote_count.gte": 15,
+            "vote_count.gte": tvMinVotes,
             page: 1,
           }).catch(() => ({ results: [] }))
         : Promise.resolve({ results: [] }),
     ]);
 
     const moviesList = [
-      ...(moviePage1.results || []),
-      ...(moviePage2.results || []),
-    ].map((m) => normalizeMovie(m, { defaultGenre: genreInfo.name, media_type: "movie" }));
+      ...(moviePop1.results || []),
+      ...(movieTop1.results || []),
+      ...(moviePop2.results || []),
+    ]
+      .filter((m) => m && m.poster_path)
+      .map((m) => normalizeMovie(m, { defaultGenre: genreInfo.name, media_type: "movie" }));
 
-    const tvList = (tvPage1.results || []).map((t) =>
-      normalizeMovie(t, { defaultGenre: genreInfo.name, media_type: "tv" })
-    );
+    const tvList = (tvPop1.results || [])
+      .filter((t) => t && t.poster_path)
+      .map((t) => normalizeMovie(t, { defaultGenre: genreInfo.name, media_type: "tv" }));
 
-    const map = new Map();
-    const keyOf = (item) => `${item.mediaType === "tv" || item.isTV ? "tv" : "movie"}:${item.id}`;
-    catalogueMatches.forEach((item) => map.set(keyOf(item), item));
-    moviesList.forEach((item) => {
-      const k = keyOf(item);
-      if (!map.has(k)) map.set(k, item);
-    });
-    tvList.forEach((item) => {
-      const k = keyOf(item);
-      if (!map.has(k)) map.set(k, item);
-    });
-
-    return Array.from(map.values());
+    const combined = dedupeByTypeAndId([...moviesList, ...tvList, ...catalogueMatches]);
+    combined.sort((a, b) => qualityPopularScore(b) - qualityPopularScore(a));
+    return combined;
   } catch (error) {
     console.error("discoverByGenre error:", error.message);
     return catalogueMatches;
@@ -1303,9 +1325,9 @@ async function discoverOttCatalog(slug, options = {}) {
 
   const genreKey = genreName.toLowerCase();
   const genreInfo = genreKey !== "all" ? GENRE_MAP[genreKey] : null;
-  const voteMin = sort === "top_rated" ? { "vote_count.gte": 40 } : {};
+  const movieVoteFloor = sort === "top_rated" ? 80 : 180;
 
-  const buildMovieParams = () => {
+  const buildMovieParams = (minVotes = movieVoteFloor) => {
     const genreIds = [];
     if (category === "anime") genreIds.push(16);
     if (genreInfo?.movieId && !genreIds.includes(genreInfo.movieId)) {
@@ -1316,7 +1338,7 @@ async function discoverOttCatalog(slug, options = {}) {
       watch_region: config.region,
       sort_by: buildSortParam("movie", sort),
       page,
-      ...voteMin,
+      "vote_count.gte": minVotes,
       ...(genreIds.length ? { with_genres: genreIds.join(",") } : {}),
     };
   };
@@ -1326,28 +1348,42 @@ async function discoverOttCatalog(slug, options = {}) {
     if (category === "anime") genreIds.push(16);
     if (genreInfo?.tvId && !genreIds.includes(genreInfo.tvId)) {
       genreIds.push(genreInfo.tvId);
+    } else if (genreInfo && !genreInfo.tvId) {
+      // TV fallback for movie-only genres (Horror/Thriller) -> Mystery/Suspense 9648
+      genreIds.push(9648);
     }
     return {
       with_watch_providers: config.providerId,
       watch_region: config.region,
       sort_by: buildSortParam("tv", sort),
       page,
-      ...voteMin,
+      "vote_count.gte": sort === "top_rated" ? 40 : 20,
       ...(genreIds.length ? { with_genres: genreIds.join(",") } : {}),
     };
   };
 
   const includeMovies = category === "all" || category === "movies" || category === "anime";
-  const includeTv = category === "all" || category === "series" || category === "anime";
+  // Skip non-exact TV fallback on "all" when a movie-only genre (Horror/Thriller) has an exact movie match
+  const hasExactTvGenre = !genreInfo || Boolean(genreInfo.tvId);
+  const includeTv =
+    category === "series" ||
+    (hasExactTvGenre && (category === "all" || category === "anime"));
 
-  const [movieData, tvData] = await Promise.all([
+  let [movieData, tvData] = await Promise.all([
     includeMovies
-      ? tmdbRequest("/discover/movie", buildMovieParams()).catch(() => ({ results: [] }))
+      ? tmdbRequest("/discover/movie", buildMovieParams(movieVoteFloor)).catch(() => ({ results: [] }))
       : Promise.resolve({ results: [] }),
     includeTv
       ? tmdbRequest("/discover/tv", buildTvParams()).catch(() => ({ results: [] }))
       : Promise.resolve({ results: [] }),
   ]);
+
+  if (includeMovies && (movieData.results || []).length < 8) {
+    const wider = await tmdbRequest("/discover/movie", buildMovieParams(15)).catch(() => ({ results: [] }));
+    if ((wider.results || []).length > (movieData.results || []).length) {
+      movieData = wider;
+    }
+  }
 
   const movieItems = (movieData.results || [])
     .filter((m) => m && m.poster_path)
@@ -1362,7 +1398,7 @@ async function discoverOttCatalog(slug, options = {}) {
   } else if (sort === "top_rated") {
     merged.sort((a, b) => parseFloat(b.rating) - parseFloat(a.rating));
   } else {
-    merged.sort((a, b) => b.popularity - a.popularity);
+    merged.sort((a, b) => qualityPopularScore(b) - qualityPopularScore(a));
   }
   return merged;
 }

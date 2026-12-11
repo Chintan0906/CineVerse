@@ -22,7 +22,7 @@ import {
   getOttLogoUrl,
   getOttProviderBySlug,
 } from "../data/ottProviders";
-import { discoverOttCatalog, searchOttCatalog } from "../services/movieService";
+import { discoverOttCatalog, matchesGenreLabel, searchOttCatalog } from "../services/movieService";
 
 const CATEGORY_ICONS = {
   all: Sparkles,
@@ -105,10 +105,7 @@ function OttSearchPage() {
 
   const displayedResults = useMemo(() => {
     if (!query.trim() || activeGenre === "All") return results;
-    const target = activeGenre.toLowerCase();
-    return results.filter((item) =>
-      (item.genres || [item.genre]).some((g) => String(g || "").toLowerCase().includes(target))
-    );
+    return results.filter((item) => matchesGenreLabel(item.genres || [item.genre], activeGenre));
   }, [results, query, activeGenre]);
 
   const handleSelectMovie = (movie) => {

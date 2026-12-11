@@ -30,7 +30,7 @@ import { useLibrary } from "../hooks/useLibrary";
 import { useMovies } from "../hooks/useMovies";
 import { useAuth } from "../context/AuthContext";
 import { OTT_PROVIDERS, getOttLogoUrl } from "../data/ottProviders";
-import { searchMovies, getMovieById, getTVShowById, getTVSeasonEpisodes, getMoviesByGenre, getMovieRecommendations, getCuratedRecommendations, recordUserStreamingActivity } from "../services/movieService";
+import { searchMovies, getMovieById, getTVShowById, getTVSeasonEpisodes, getMoviesByGenre, getMovieRecommendations, getCuratedRecommendations, recordUserStreamingActivity, matchesGenreLabel } from "../services/movieService";
 import "../components/hero/HeroSlideshow.css";
 
 function Home() {
@@ -479,24 +479,27 @@ function getCleanMovieSynopsis(movie, genres = []) {
     return list;
   }, [apiCategories, movies, referenceTitle, becauseYouWatchedList]);
 
-  // Available genre filter chips
-  const genres = useMemo(() => {
-    const allGenres = movies.flatMap((movie) => movie.genres);
-    return [
+  // Consistent, clean genre filter chips across CineVerse
+  const genres = useMemo(
+    () => [
       "All",
       "Action",
-      "Sci-Fi",
-      "Drama",
-      "Comedy",
-      "Horror",
+      "Adventure",
       "Animation",
-      ...new Set(
-        allGenres.filter(
-          (g) => !["Action", "Sci-Fi", "Drama", "Comedy", "Horror", "Animation"].includes(g)
-        )
-      ),
-    ];
-  }, [movies]);
+      "Comedy",
+      "Crime",
+      "Documentary",
+      "Drama",
+      "Family",
+      "Fantasy",
+      "Horror",
+      "Mystery",
+      "Romance",
+      "Sci-Fi",
+      "Thriller",
+    ],
+    []
+  );
 
   const browseYears = useMemo(() => (
     [...new Set(movies.map((movie) => String(movie.year || "")).filter((year) => /^\d{4}$/.test(year)))]
@@ -536,18 +539,26 @@ function getCleanMovieSynopsis(movie, genres = []) {
     };
   }, [searchQuery]);
 
-  // Live TMDB genre discovery across worldwide movies & series
+  // Live TMDB genre discovery across worldwide movies, series & anime
   useEffect(() => {
-    if (activeGenre === "All") {
+    const effectiveGenre =
+      activeGenre !== "All"
+        ? activeGenre
+        : activeType === "anime"
+        ? "Animation"
+        : null;
+
+    if (!effectiveGenre) {
       setGenreResults([]);
       setIsLoadingGenre(false);
       return undefined;
     }
 
     let active = true;
+    setGenreResults([]);
     setIsLoadingGenre(true);
 
-    getMoviesByGenre(activeGenre)
+    getMoviesByGenre(effectiveGenre)
       .then((data) => {
         if (!active) return;
         if (data && data.length > 0) {
@@ -564,15 +575,19 @@ function getCleanMovieSynopsis(movie, genres = []) {
     return () => {
       active = false;
     };
-  }, [activeGenre]);
+  }, [activeGenre, activeType]);
 
   // Local filtering when a genre chip is clicked + expanded TMDB genre results
   const genreFilteredMovies = useMemo(() => {
-    if (activeGenre === "All") return movies;
+    const effectiveGenre =
+      activeGenre !== "All"
+        ? activeGenre
+        : activeType === "anime"
+        ? "Animation"
+        : "All";
+    if (effectiveGenre === "All") return movies;
     if (genreResults.length > 0) return genreResults;
-    return movies.filter((movie) =>
-      (movie.genres || []).some((g) => g.toLowerCase() === activeGenre.toLowerCase())
-    );
+    return movies.filter((movie) => matchesGenreLabel(movie.genres || [movie.genre], effectiveGenre));
   }, [movies, activeGenre, genreResults]);
 
   // Display results when searching or filtering
@@ -631,17 +646,30 @@ function getCleanMovieSynopsis(movie, genres = []) {
 
     const filtered = results.filter((movie) => {
       const isTv = Boolean(movie.mediaType === "tv" || movie.isTV);
-      const matchesType = activeType === "all" || (activeType === "series" ? isTv : !isTv);
+      const matchesType =
+        activeType === "all" ||
+        (activeType === "series"
+          ? isTv
+          : activeType === "anime"
+          ? matchesGenreLabel(movie.genres || [movie.genre], "Animation")
+          : !isTv);
+      const matchesGenre =
+        activeGenre === "All" || matchesGenreLabel(movie.genres || [movie.genre], activeGenre);
       const matchesYear = activeYear === "all" || String(movie.year || "") === activeYear;
-      return matchesType && matchesYear;
+      return matchesType && matchesGenre && matchesYear;
     });
 
     return [...filtered].sort((a, b) => {
       if (sortBy === "title") return String(a.title || "").localeCompare(String(b.title || ""));
       if (sortBy === "newest") return Number(b.year || 0) - Number(a.year || 0);
-      return Number(b.rating || 0) - Number(a.rating || 0);
+      if (sortBy === "top_rated") return Number(b.rating || 0) - Number(a.rating || 0);
+      const scoreOf = (x) =>
+        Math.log10(Math.max(10, Number(x?.voteCount) || 40)) * 28 +
+        (parseFloat(x?.rating) || 6.5) * 6 +
+        Math.min(Number(x?.popularity) || 0, 120) * 0.25;
+      return scoreOf(b) - scoreOf(a);
     });
-  }, [searchQuery, globalSearchResults, movies, genreFilteredMovies, activeType, activeYear, sortBy]);
+  }, [searchQuery, globalSearchResults, movies, genreFilteredMovies, activeType, activeGenre, activeYear, sortBy]);
 
   const hasBrowseFilters = activeGenre !== "All" || activeType !== "all" || activeYear !== "all";
 
@@ -1243,9 +1271,10 @@ function getCleanMovieSynopsis(movie, genres = []) {
                 <label className="browse-select">
                   <span>Show</span>
                   <select value={activeType} onChange={(event) => setActiveType(event.target.value)}>
-                    <option value="all">Movies & series</option>
+                    <option value="all">Movies &amp; series</option>
                     <option value="movie">Movies</option>
                     <option value="series">Series</option>
+                    <option value="anime">Anime</option>
                   </select>
                 </label>
                 <label className="browse-select">
@@ -1258,7 +1287,8 @@ function getCleanMovieSynopsis(movie, genres = []) {
                 <label className="browse-select">
                   <span>Sort</span>
                   <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
-                    <option value="popular">Top rated</option>
+                    <option value="popular">Most popular</option>
+                    <option value="top_rated">Top rated</option>
                     <option value="newest">Newest</option>
                     <option value="title">Title A–Z</option>
                   </select>
@@ -1297,14 +1327,14 @@ function getCleanMovieSynopsis(movie, genres = []) {
                   <h3 className="search-grid-title">
                     {searchQuery
                       ? `Worldwide titles matching "${searchQuery}"`
-                      : `${activeGenre !== "All" ? `${activeGenre} · ` : ""}${activeType === "movie" ? "Movies" : activeType === "series" ? "Series" : "Titles"}${activeYear !== "all" ? ` from ${activeYear}` : ""}`}
+                      : `${activeGenre !== "All" ? `${activeGenre} · ` : ""}${activeType === "movie" ? "Movies" : activeType === "series" ? "Series" : activeType === "anime" ? "Anime" : "Titles"}${activeYear !== "all" ? ` from ${activeYear}` : ""}`}
                   </h3>
                   <p className="search-grid-subtitle">
                     {isSearchingGlobal
                       ? "Querying TMDB international database..."
                       : isLoadingGenre
                       ? `Searching TMDB worldwide archives for ${activeGenre}...`
-                    : `${displayedSearchResults.length} ${displayedSearchResults.length === 1 ? "title" : "titles"}${sortBy === "popular" ? " · sorted by rating" : sortBy === "newest" ? " · newest first" : " · A–Z"}`}
+                    : `${displayedSearchResults.length} ${displayedSearchResults.length === 1 ? "title" : "titles"}${sortBy === "popular" ? " · most popular" : sortBy === "top_rated" ? " · top rated" : sortBy === "newest" ? " · newest first" : " · A–Z"}`}
                   </p>
                 </div>
                 {(searchQuery || hasBrowseFilters) && (

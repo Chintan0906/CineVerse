@@ -23,6 +23,7 @@ import {
   getRecommendedDiscoveries,
   getMovies,
   prefetchActorById,
+  matchesGenreLabel,
 } from "../services/movieService";
 import { useLibrary } from "../hooks/useLibrary";
 import "./SearchPage.css";
@@ -30,21 +31,26 @@ import "./SearchPage.css";
 const GENRE_PILLS = [
   "All",
   "Action",
-  "Sci-Fi",
-  "Drama",
-  "Comedy",
-  "Horror",
-  "Thriller",
+  "Adventure",
   "Animation",
-  "Romance",
+  "Comedy",
   "Crime",
+  "Documentary",
+  "Drama",
+  "Family",
   "Fantasy",
+  "Horror",
+  "Mystery",
+  "Romance",
+  "Sci-Fi",
+  "Thriller",
 ];
 
 const TYPE_FILTERS = [
   { id: "all", label: "All Titles", icon: Clapperboard },
   { id: "movie", label: "Movies", icon: Film },
   { id: "tv", label: "Series", icon: Tv },
+  { id: "anime", label: "Anime", icon: Compass },
 ];
 
 export default function SearchPage() {
@@ -79,15 +85,17 @@ export default function SearchPage() {
     });
   }, []);
 
-  // Fetch or refresh recommendations
-  const loadRecommendations = useCallback(async (forcedGenre) => {
+  // Fetch or refresh recommendations scoped to selected category + genre
+  const loadRecommendations = useCallback(async (forcedGenre, forcedType) => {
     setIsRefreshingRecs(true);
     const targetGenre = forcedGenre !== undefined ? forcedGenre : activeGenre;
+    const targetType = forcedType !== undefined ? forcedType : activeType;
     try {
       const recs = await getRecommendedDiscoveries({
         seed: Date.now() + Math.random(),
         count: 28,
         genre: targetGenre,
+        type: targetType,
       });
       setRecommendations(recs);
     } catch (_) {
@@ -95,7 +103,7 @@ export default function SearchPage() {
     } finally {
       setIsRefreshingRecs(false);
     }
-  }, [activeGenre]);
+  }, [activeGenre, activeType]);
 
   // Initial recommendation load on page mount
   useEffect(() => {
@@ -202,29 +210,26 @@ export default function SearchPage() {
       const isTv = Boolean(m.mediaType === "tv" || m.isTV);
       if (activeType === "movie" && isTv) return false;
       if (activeType === "tv" && !isTv) return false;
+      if (activeType === "anime" && !matchesGenreLabel(m.genres || [m.genre], "Animation")) return false;
 
-      if (activeGenre !== "All") {
-        const genres = (Array.isArray(m.genres) ? m.genres : [m.genre])
-          .filter(Boolean)
-          .map((g) => String(typeof g === "string" ? g : g?.name || "").toLowerCase());
-        const target = activeGenre.toLowerCase();
-        if (!genres.some((g) => g.includes(target) || target.includes(g))) {
-          return false;
-        }
+      if (activeGenre !== "All" && !matchesGenreLabel(m.genres || [m.genre], activeGenre)) {
+        return false;
       }
       return true;
     });
   }, [searchResults, activeType, activeGenre]);
 
-  // Filtered recommendations by type
+  // Filtered recommendations by type and genre
   const filteredRecommendations = useMemo(() => {
     return recommendations.filter((m) => {
       const isTv = Boolean(m.mediaType === "tv" || m.isTV);
       if (activeType === "movie" && isTv) return false;
       if (activeType === "tv" && !isTv) return false;
+      if (activeType === "anime" && !matchesGenreLabel(m.genres || [m.genre], "Animation")) return false;
+      if (activeGenre !== "All" && !matchesGenreLabel(m.genres || [m.genre], activeGenre)) return false;
       return true;
     });
-  }, [recommendations, activeType]);
+  }, [recommendations, activeType, activeGenre]);
 
   const handleSelectMovie = (movie) => {
     const isTv = Boolean(movie.mediaType === "tv" || movie.isTV);
@@ -240,10 +245,17 @@ export default function SearchPage() {
     });
   };
 
+  const handleTypePillClick = (typeId) => {
+    setActiveType(typeId);
+    if (!query.trim()) {
+      loadRecommendations(activeGenre, typeId);
+    }
+  };
+
   const handleGenrePillClick = (genre) => {
     setActiveGenre(genre);
     if (!query.trim()) {
-      loadRecommendations(genre);
+      loadRecommendations(genre, activeType);
     }
   };
 
@@ -339,7 +351,8 @@ export default function SearchPage() {
                     key={type.id}
                     type="button"
                     className={`search-type-pill ${isActive ? "active" : ""}`}
-                    onClick={() => setActiveType(type.id)}
+                    aria-pressed={isActive}
+                    onClick={() => handleTypePillClick(type.id)}
                   >
                     <Icon size={14} />
                     <span>{type.label}</span>
