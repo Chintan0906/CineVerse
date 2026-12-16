@@ -30,6 +30,7 @@ import { useLibrary } from "../hooks/useLibrary";
 import { useMovies } from "../hooks/useMovies";
 import { useAuth } from "../context/AuthContext";
 import { OTT_PROVIDERS, getOttLogoUrl } from "../data/ottProviders";
+import { SPORTS_HUBS } from "../data/sportsHubs";
 import { searchMovies, getMovieById, getTVShowById, getTVSeasonEpisodes, getMoviesByGenre, getMovieRecommendations, getCuratedRecommendations, recordUserStreamingActivity, matchesGenreLabel } from "../services/movieService";
 import "../components/hero/HeroSlideshow.css";
 
@@ -1421,6 +1422,45 @@ function getCleanMovieSynopsis(movie, genres = []) {
                       <div className="ott-platform-meta">
                         <span className="ott-platform-name">{provider.name}</span>
                         <span className="ott-platform-tagline">{provider.tagline}</span>
+                      </div>
+                      <ChevronRight size={18} className="ott-platform-arrow" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              {/* Sports Hubs */}
+              <section className="movie-section ott-showcase-section sports-showcase-section" id="sports-hubs" aria-label="Sports">
+                <div className="movie-section-header">
+                  <div className="movie-section-heading">
+                    <div>
+                      <h2 className="movie-section-title">Sports</h2>
+                      <p className="movie-section-subtitle">
+                        Live track telemetry, race calendars &amp; official sports hubs
+                      </p>
+                    </div>
+                    <span className="movie-section-count">
+                      {SPORTS_HUBS.length} {SPORTS_HUBS.length === 1 ? "sport" : "sports"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="ott-showcase-grid">
+                  {SPORTS_HUBS.map((sport) => (
+                    <button
+                      key={sport.slug}
+                      type="button"
+                      className="ott-platform-card sports-hub-card"
+                      style={{ "--ott-accent": sport.accent }}
+                      onClick={() => navigate(sport.route)}
+                      aria-label={`Open ${sport.name} live hub`}
+                    >
+                      <div className="ott-platform-logo-wrap sports-logo-emblem" aria-hidden="true">
+                        <span>{sport.badge}</span>
+                      </div>
+                      <div className="ott-platform-meta">
+                        <span className="ott-platform-name">{sport.name}</span>
+                        <span className="ott-platform-tagline">{sport.tagline}</span>
                       </div>
                       <ChevronRight size={18} className="ott-platform-arrow" aria-hidden="true" />
                     </button>
