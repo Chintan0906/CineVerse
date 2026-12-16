@@ -1100,15 +1100,15 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
 }
 
 .movie-card-info {
-  transition: opacity 150ms ease, transform 220ms ease !important;
+  transition: none !important;
 }
 
 .movie-card:hover .movie-card-info,
 .movie-card:focus-visible .movie-card-info,
 .movie-card:focus-within .movie-card-info {
-  opacity: 0 !important;
-  transform: translateY(5px) !important;
-  pointer-events: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  pointer-events: auto !important;
 }
 
 .movie-card:focus-visible .card-overlay {
@@ -1116,7 +1116,17 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
 }
 
 .movie-card:focus-visible .card-overlay-content {
-  transform: translateY(0);
+  transform: none !important;
+}
+
+.movie-card .card-overlay-title,
+.movie-card .card-overlay-meta,
+.movie-card .card-overlay-genres {
+  display: none !important;
+}
+
+.movie-card .card-play-button {
+  margin-bottom: 0 !important;
 }
 
 .movie-card .card-overlay {
@@ -1196,16 +1206,14 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
   }
 
   .movie-card-info {
-    transition:
-      opacity 220ms ease,
-      transform 440ms cubic-bezier(0.16, 0.84, 0.24, 1) !important;
+    transition: none !important;
   }
 
   .movie-card:hover .movie-card-info,
   .movie-card:focus-visible .movie-card-info,
   .movie-card:focus-within .movie-card-info {
-    opacity: 0 !important;
-    transform: translateY(-22px) !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 
   .movie-card .card-overlay {
@@ -1214,17 +1222,15 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
 
   .movie-card .card-overlay-content {
     opacity: 0;
-    transform: translateY(32px);
-    transition:
-      opacity 300ms ease,
-      transform 460ms cubic-bezier(0.16, 0.84, 0.24, 1) !important;
+    transform: none !important;
+    transition: opacity 220ms ease !important;
   }
 
   .movie-card:hover .card-overlay-content,
   .movie-card:focus-visible .card-overlay-content,
   .movie-card:focus-within .card-overlay-content {
     opacity: 1;
-    transform: translateY(0);
+    transform: none !important;
   }
 }
 
@@ -4843,16 +4849,14 @@ header.navbar:hover {
   }
 
   .movie-card-info {
-    transition:
-      opacity 240ms ease,
-      transform var(--card-hover-duration) var(--card-hover-ease) !important;
+    transition: none !important;
   }
 
   .movie-card:hover .movie-card-info,
   .movie-card:focus-visible .movie-card-info,
   .movie-card:focus-within .movie-card-info {
-    opacity: 0 !important;
-    transform: translateY(-24px) !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 
   .movie-card .card-overlay {
@@ -4861,17 +4865,15 @@ header.navbar:hover {
 
   .movie-card .card-overlay-content {
     opacity: 0;
-    transform: translateY(24px);
-    transition:
-      opacity 240ms ease,
-      transform var(--card-hover-duration) var(--card-hover-ease) !important;
+    transform: none !important;
+    transition: opacity 220ms ease !important;
   }
 
   .movie-card:hover .card-overlay-content,
   .movie-card:focus-visible .card-overlay-content,
   .movie-card:focus-within .card-overlay-content {
     opacity: 1;
-    transform: translateY(0);
+    transform: none !important;
   }
 }
 
