@@ -87,7 +87,7 @@ function Formula1Page() {
         setSelectedIndex(latestIdx >= 0 ? latestIdx : resolvedSessions.length - 1);
       }
 
-      const initialWeather = await getF1SessionWeather(latest?.sessionKey || "latest");
+      const initialWeather = await getF1SessionWeather("latest");
       setWeather(initialWeather);
     } catch (err) {
       setError(err?.message || "Unable to fetch Formula 1 telemetry from OpenF1 right now.");

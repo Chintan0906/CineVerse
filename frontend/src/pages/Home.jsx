@@ -31,6 +31,7 @@ import { useMovies } from "../hooks/useMovies";
 import { useAuth } from "../context/AuthContext";
 import { OTT_PROVIDERS, getOttLogoUrl } from "../data/ottProviders";
 import { SPORTS_HUBS } from "../data/sportsHubs";
+import { getLatestF1Session, getF1SessionWeather } from "../services/f1Service";
 import { searchMovies, getMovieById, getTVShowById, getTVSeasonEpisodes, getMoviesByGenre, getMovieRecommendations, getCuratedRecommendations, recordUserStreamingActivity, matchesGenreLabel } from "../services/movieService";
 import "../components/hero/HeroSlideshow.css";
 
@@ -113,6 +114,25 @@ function Home() {
   const [playerEpisode, setPlayerEpisode] = useState(() => Number(searchParams.get("episode") || 1));
   const [heroIndex, setHeroIndex] = useState(0);
   const [pendingSection, setPendingSection] = useState("");
+  const [f1Preview, setF1Preview] = useState({ session: null, weather: null });
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const session = await getLatestF1Session();
+        const weather = await getF1SessionWeather("latest");
+        if (active && (session || weather)) {
+          setF1Preview({ session, weather });
+        }
+      } catch {
+        // Keep static tagline if OpenF1 is temporarily unavailable.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
   const [shareFeedback, setShareFeedback] = useState("");
   const [lightsOff, setLightsOff] = useState(false);
 
@@ -1446,25 +1466,38 @@ function getCleanMovieSynopsis(movie, genres = []) {
                 </div>
 
                 <div className="ott-showcase-grid">
-                  {SPORTS_HUBS.map((sport) => (
-                    <button
-                      key={sport.slug}
-                      type="button"
-                      className="ott-platform-card sports-hub-card"
-                      style={{ "--ott-accent": sport.accent }}
-                      onClick={() => navigate(sport.route)}
-                      aria-label={`Open ${sport.name} live hub`}
-                    >
-                      <div className="ott-platform-logo-wrap sports-logo-emblem" aria-hidden="true">
-                        <span>{sport.badge}</span>
-                      </div>
-                      <div className="ott-platform-meta">
-                        <span className="ott-platform-name">{sport.name}</span>
-                        <span className="ott-platform-tagline">{sport.tagline}</span>
-                      </div>
-                      <ChevronRight size={18} className="ott-platform-arrow" aria-hidden="true" />
-                    </button>
-                  ))}
+                  {SPORTS_HUBS.map((sport) => {
+                    const liveTagline =
+                      sport.slug === "f1" && f1Preview.session
+                        ? [
+                            f1Preview.session.circuit,
+                            f1Preview.weather?.airTemp && f1Preview.weather.airTemp !== "--"
+                              ? `${f1Preview.weather.airTemp}°C ${f1Preview.weather.surface}`
+                              : f1Preview.session.grandPrix,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : sport.tagline;
+                    return (
+                      <button
+                        key={sport.slug}
+                        type="button"
+                        className="ott-platform-card sports-hub-card"
+                        style={{ "--ott-accent": sport.accent }}
+                        onClick={() => navigate(sport.route)}
+                        aria-label={`Open ${sport.name} live hub`}
+                      >
+                        <div className="ott-platform-logo-wrap sports-logo-emblem" aria-hidden="true">
+                          <span>{sport.badge}</span>
+                        </div>
+                        <div className="ott-platform-meta">
+                          <span className="ott-platform-name">{sport.name}</span>
+                          <span className="ott-platform-tagline">{liveTagline}</span>
+                        </div>
+                        <ChevronRight size={18} className="ott-platform-arrow" aria-hidden="true" />
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
 

@@ -4,6 +4,17 @@ const WEATHER_CACHE_TTL_MS = 60 * 1000;
 
 const memoryCache = new Map();
 const inFlightRequests = new Map();
+let requestQueue = Promise.resolve();
+
+function scheduleOpenF1Request(fn) {
+  const run = requestQueue.then(async () => {
+    const result = await fn();
+    await new Promise((resolve) => setTimeout(resolve, 380));
+    return result;
+  });
+  requestQueue = run.catch(() => {});
+  return run;
+}
 
 const CIRCUIT_ICONS = {
   sakhir: "https://media.formula1.com/image/upload/f_auto/q_auto/v1677244985/content/dam/fom-website/2018-redesign-assets/Track%20icons%204x3/Bahrain%20carbon.png.transform/2col/image.png",
@@ -71,10 +82,10 @@ async function fetchOpenF1Json(path, ttlMs) {
     return inFlightRequests.get(url);
   }
 
-  const req = (async () => {
+  const req = scheduleOpenF1Request(async () => {
     let response = await fetch(url);
     if (response.status === 429) {
-      await new Promise((resolve) => setTimeout(resolve, 900));
+      await new Promise((resolve) => setTimeout(resolve, 1100));
       response = await fetch(url);
     }
     if (!response.ok) {
@@ -84,7 +95,7 @@ async function fetchOpenF1Json(path, ttlMs) {
     memoryCache.set(url, { ts: Date.now(), data });
     writeStorageCache(storageKey, data);
     return data;
-  })();
+  });
 
   inFlightRequests.set(url, req);
   try {
