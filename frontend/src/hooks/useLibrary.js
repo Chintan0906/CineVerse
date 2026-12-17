@@ -154,9 +154,11 @@ export function useLibrary() {
         episode: e,
         watchedEpisodes: Array.isArray(existing?.watchedEpisodes) ? existing.watchedEpisodes : [],
         watchedAt: Date.now(),
-        currentTime: existing?.currentTime || 0,
+        currentTime: episode.resetProgress ? 0 : (existing?.currentTime || 0),
         durationSeconds: existing?.durationSeconds || 0,
-        progressPercent: existing?.progressPercent || 0,
+        progressPercent: episode.resetProgress ? 0 : (existing?.progressPercent || 0),
+        completed: episode.resetProgress ? false : Boolean(existing?.completed),
+        removedFromContinue: false,
       };
 
       // Ensure single card per title - remove any other entries for this title or ID
@@ -168,7 +170,9 @@ export function useLibrary() {
 
       return {
         ...current,
-        history: [nextItem, ...remaining].slice(0, 60),
+        history: [nextItem, ...remaining]
+          .sort((a, b) => (Number(b.watchedAt) || 0) - (Number(a.watchedAt) || 0))
+          .slice(0, 60),
       };
     });
   }, [update]);
@@ -211,6 +215,7 @@ export function useLibrary() {
         durationSeconds: total,
         progressPercent,
         completed: progressPercent >= 95,
+        removedFromContinue: false,
         watchedAt: Date.now(),
       };
 
@@ -223,7 +228,93 @@ export function useLibrary() {
 
       return {
         ...current,
-        history: [nextItem, ...remaining].slice(0, 60),
+        history: [nextItem, ...remaining]
+          .sort((a, b) => (Number(b.watchedAt) || 0) - (Number(a.watchedAt) || 0))
+          .slice(0, 60),
+      };
+    });
+  }, [update]);
+
+  const removeFromContinueWatching = useCallback((mediaOrId) => {
+    const id = String(
+      typeof mediaOrId === "object" ? mediaOrId?.tmdbId || mediaOrId?.id || "" : mediaOrId || ""
+    ).trim();
+    const titleLower =
+      typeof mediaOrId === "object" ? String(mediaOrId?.title || mediaOrId?.name || "").trim().toLowerCase() : "";
+    if (!id && !titleLower) return;
+
+    update((current) => ({
+      ...current,
+      history: (current.history || []).map((item) => {
+        const matchesId = id && String(item.tmdbId || item.id) === id;
+        const matchesTitle = titleLower && String(item.title || item.name || "").trim().toLowerCase() === titleLower;
+        return matchesId || matchesTitle ? { ...item, removedFromContinue: true } : item;
+      }),
+    }));
+  }, [update]);
+
+  const restoreToContinueWatching = useCallback((mediaOrId) => {
+    const id = String(
+      typeof mediaOrId === "object" ? mediaOrId?.tmdbId || mediaOrId?.id || "" : mediaOrId || ""
+    ).trim();
+    const titleLower =
+      typeof mediaOrId === "object" ? String(mediaOrId?.title || mediaOrId?.name || "").trim().toLowerCase() : "";
+    if (!id && !titleLower) return;
+
+    update((current) => ({
+      ...current,
+      history: (current.history || []).map((item) => {
+        const matchesId = id && String(item.tmdbId || item.id) === id;
+        const matchesTitle = titleLower && String(item.title || item.name || "").trim().toLowerCase() === titleLower;
+        return matchesId || matchesTitle ? { ...item, removedFromContinue: false } : item;
+      }),
+    }));
+  }, [update]);
+
+  const startOver = useCallback((mediaOrId, episode = {}) => {
+    const snapshot = typeof mediaOrId === "object" ? mediaSnapshot(mediaOrId) : null;
+    const id = String(
+      snapshot?.id || (typeof mediaOrId === "string" || typeof mediaOrId === "number" ? mediaOrId : "")
+    ).trim();
+    const titleLower = String(snapshot?.title || "").trim().toLowerCase();
+    if (!id && !titleLower) return;
+
+    update((current) => {
+      const existing = (current.history || []).find(
+        (item) =>
+          (id && String(item.tmdbId || item.id) === id) ||
+          (titleLower && String(item.title || item.name || "").trim().toLowerCase() === titleLower)
+      );
+      if (!existing && !snapshot) return current;
+
+      const s = Number(episode.season || snapshot?.season || existing?.season || 1);
+      const e = Number(episode.episode || snapshot?.episode || existing?.episode || 1);
+      const nextItem = {
+        ...existing,
+        ...snapshot,
+        id: id || existing?.id,
+        tmdbId: id || existing?.tmdbId,
+        key: id || existing?.key,
+        season: s,
+        episode: e,
+        currentTime: 0,
+        progressPercent: 0,
+        completed: false,
+        removedFromContinue: false,
+        watchedAt: Date.now(),
+      };
+
+      const remaining = (current.history || []).filter(
+        (item) =>
+          (!id || String(item.tmdbId || item.id) !== id) &&
+          (!titleLower || String(item.title || item.name || "").trim().toLowerCase() !== titleLower)
+      );
+
+      return {
+        ...current,
+        history: [nextItem, ...remaining]
+          .sort((a, b) => (Number(b.watchedAt) || 0) - (Number(a.watchedAt) || 0))
+          .slice(0, 60),
       };
     });
   }, [update]);
@@ -263,6 +354,9 @@ export function useLibrary() {
     toggleFollowActor,
     recordPlay,
     saveProgress,
+    removeFromContinueWatching,
+    restoreToContinueWatching,
+    startOver,
     clearHistory,
   };
 }

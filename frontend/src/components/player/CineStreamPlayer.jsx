@@ -27,6 +27,7 @@ import {
   Play,
   Clock,
   Zap,
+  SkipForward,
 } from "lucide-react";
 
 // Robust SRT & WebVTT Subtitle Parser
@@ -588,6 +589,7 @@ const STORAGE_KEYS = {
 function CineStreamPlayer({
   media,
   onProgress,
+  onStartOver,
   seasons = [],
   episodes = [],
   onSeasonChange,
@@ -744,6 +746,16 @@ function CineStreamPlayer({
   const [subPlaying, setSubPlaying] = useState(true);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [autoNextCountdown, setAutoNextCountdown] = useState(null);
+  const [autoNextEnabled, setAutoNextEnabled] = useState(() => {
+    try {
+      const saved = localStorage.getItem("cineverse_autonext_pref");
+      return saved === null ? true : saved === "true";
+    } catch {
+      return true;
+    }
+  });
+  const autoNextEnabledRef = useRef(autoNextEnabled);
+  autoNextEnabledRef.current = autoNextEnabled;
   const iframeRef = useRef(null);
   const screenBoxRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -1010,6 +1022,11 @@ function CineStreamPlayer({
           setSubPlaying(true);
         } else if (playerEvent.event === "seeked" && typeof playerEvent.currentTime === "number") {
           setCurrentPlayTime(playerEvent.currentTime);
+        } else if (playerEvent.event === "ended") {
+          setSubPlaying(false);
+          if (autoNextEnabledRef.current && nextUpTargetRef.current) {
+            setAutoNextCountdown(8);
+          }
         }
       }
 
@@ -1129,7 +1146,7 @@ function CineStreamPlayer({
           }
         } else if (type === "vidrift:ended") {
           setSubPlaying(false);
-          if (nextUpTargetRef.current) {
+          if (autoNextEnabledRef.current && nextUpTargetRef.current) {
             setAutoNextCountdown(8);
           }
         }
@@ -1242,6 +1259,28 @@ function CineStreamPlayer({
     setIsChanging(true);
     setReloadKey((prev) => prev + 1);
     setTimeout(() => setIsChanging(false), 300);
+  };
+
+  const handleStartOverPlayer = () => {
+    setServerStartTime(0);
+    liveTimeRef.current = 0;
+    setCurrentPlayTime(0);
+    setAutoNextCountdown(null);
+    setIsChanging(true);
+    setReloadKey((prev) => prev + 1);
+    onStartOver?.(mediaRef.current, { season: currSeason, episode: currEpisode });
+    setTimeout(() => setIsChanging(false), 300);
+  };
+
+  const handleToggleAutoNext = () => {
+    setAutoNextEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("cineverse_autonext_pref", String(next));
+      } catch {}
+      if (!next) setAutoNextCountdown(null);
+      return next;
+    });
   };
 
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -1426,6 +1465,62 @@ function CineStreamPlayer({
               mozallowfullscreen="true"
               referrerPolicy="origin-when-cross-origin"
             />
+          </div>
+
+          {/* PLAYBACK QUICK BAR: EPISODE PROGRESS, START OVER & AUTOMATIC NEXT-EPISODE */}
+          <div className="cine-upnext-bar" role="region" aria-label="Playback controls">
+            <div className="cine-upnext-bar-info">
+              {isTv ? (
+                <>
+                  <span className="cine-upnext-pill">
+                    S{currSeason}:E{currEpisode}
+                  </span>
+                  <span className="cine-upnext-ep-title">{currentEpTitle}</span>
+                </>
+              ) : (
+                <>
+                  <span className="cine-upnext-pill">NOW PLAYING</span>
+                  <span className="cine-upnext-ep-title">{media?.title || "Movie"}</span>
+                </>
+              )}
+            </div>
+
+            <div className="cine-upnext-bar-actions">
+              <button
+                type="button"
+                className="cine-player-control-btn"
+                onClick={handleStartOverPlayer}
+                title="Restart from 0:00"
+              >
+                <RotateCcw size={13} aria-hidden="true" />
+                <span>Start Over</span>
+              </button>
+
+              {isTv && nextUpTarget && (
+                <>
+                  <button
+                    type="button"
+                    className={`cine-player-control-btn ${autoNextEnabled ? "is-active" : ""}`}
+                    onClick={handleToggleAutoNext}
+                    aria-pressed={autoNextEnabled}
+                    title="Toggle automatic next-episode countdown"
+                  >
+                    <Zap size={13} aria-hidden="true" />
+                    <span>Auto-Next: {autoNextEnabled ? "On" : "Off"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="cine-upnext-bar-btn"
+                    onClick={handlePlayNextUp}
+                    title={`Play S${nextUpTarget.season}:E${nextUpTarget.episode}`}
+                  >
+                    <SkipForward size={14} aria-hidden="true" />
+                    <span>Next S{nextUpTarget.season}:E{nextUpTarget.episode}</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         </div>
 

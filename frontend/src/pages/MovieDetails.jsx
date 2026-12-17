@@ -118,6 +118,9 @@ function MovieDetails() {
     toggleWatchlist: updateWatchlist,
     recordPlay,
     saveProgress,
+    removeFromContinueWatching,
+    restoreToContinueWatching,
+    startOver,
   } = useLibrary();
 
   const savedHistory = (history || []).find(
@@ -928,7 +931,11 @@ function MovieDetails() {
       currentTime: resumeTime,
       resumePlayback: !forceFromBeginning && resumeTime >= 15,
     };
-    recordPlay(playMedia, { season: targetSeason, episode: targetEpisode });
+    if (forceFromBeginning) {
+      startOver(playMedia, { season: targetSeason, episode: targetEpisode });
+    } else {
+      recordPlay(playMedia, { season: targetSeason, episode: targetEpisode });
+    }
     setActiveStreamMovie(playMedia);
     setShowPlayer(true);
     try {
@@ -1294,14 +1301,35 @@ function MovieDetails() {
               </button>
 
               <div className="details-actions-secondary">
-                {savedHistory && !savedHistory.completed && Number(savedHistory.progressPercent) > 0 && (
+                {savedHistory &&
+                  (savedHistory.completed ||
+                    Number(savedHistory.progressPercent) > 0 ||
+                    Number(savedHistory.currentTime) >= 15) && (
                   <button
                     className="btn-secondary details-btn-restart"
                     onClick={() => handleStartPlay(selectedSeason, selectedEpisode, true)}
-                    title="Start from Beginning"
+                    title="Start over"
                   >
                     <RotateCcw size={15} />
-                    <span>Start from Beginning</span>
+                    <span>Start over</span>
+                  </button>
+                )}
+
+                {savedHistory && !savedHistory.completed && !savedHistory.removedFromContinue && (
+                  <button
+                    type="button"
+                    className="btn-secondary details-btn-remove-cw"
+                    onClick={() => {
+                      removeFromContinueWatching(movie || { id, title: movie?.title });
+                      showToast(`Removed "${movie?.title || "title"}" from Continue Watching`, {
+                        type: "info",
+                        onUndo: () => restoreToContinueWatching(movie || { id }),
+                      });
+                    }}
+                    title="Remove from Continue Watching"
+                  >
+                    <X size={15} />
+                    <span>Remove from Continue Watching</span>
                   </button>
                 )}
 
@@ -1338,17 +1366,29 @@ function MovieDetails() {
               </div>
             </div>
 
-            {savedHistory?.progressPercent > 0 && !savedHistory.completed && (
+            {savedHistory?.completed ? (
+              <div className="details-resume-progress">
+                <span className="details-completed-badge">
+                  <Check size={13} strokeWidth={3} aria-hidden="true" />
+                  Completed
+                </span>
+                {isTvShow && (
+                  <span className="details-resume-label">
+                    Finished S{savedHistory.season || 1}:E{savedHistory.episode || 1}
+                  </span>
+                )}
+              </div>
+            ) : Number(savedHistory?.progressPercent) > 0 ? (
               <div className="details-resume-progress">
                 <div className="details-resume-track">
-                  <span style={{ width: `${Math.min(100, savedHistory.progressPercent)}%` }} />
+                  <span style={{ width: `${Math.min(100, Math.round(savedHistory.progressPercent))}%` }} />
                 </div>
                 <span className="details-resume-label">
-                  Left off at {isTvShow ? `S${savedHistory.season || 1}:E${savedHistory.episode || 1} • ` : ""}
-                  {Math.round(savedHistory.progressPercent)}% completed
+                  {isTvShow ? `S${savedHistory.season || 1}:E${savedHistory.episode || 1} • ` : ""}
+                  {Math.round(savedHistory.progressPercent)}% watched
                 </span>
               </div>
-            )}
+            ) : null}
           </div>
         </div>
       </section>
@@ -1713,6 +1753,20 @@ function MovieDetails() {
               <CineStreamPlayer
                 media={streamMedia}
                 onProgress={handlePlayerProgress}
+                onStartOver={(activeMedia, ep) => {
+                  startOver(activeMedia || streamMedia, ep);
+                  setActiveStreamMovie((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          currentTime: 0,
+                          progressPercent: 0,
+                          completed: false,
+                          resumePlayback: false,
+                        }
+                      : prev
+                  );
+                }}
                 seasons={availableSeasons}
                 episodes={episodes}
                 onSeasonChange={(newSeason) => {

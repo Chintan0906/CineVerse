@@ -30,6 +30,7 @@ import { useLibrary } from "../hooks/useLibrary";
 import { useMovies } from "../hooks/useMovies";
 import { useHeroScrollBackdrop } from "../hooks/useHeroScrollBackdrop";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { OTT_PROVIDERS, getOttLogoUrl } from "../data/ottProviders";
 import { SPORTS_HUBS } from "../data/sportsHubs";
 import { getLatestF1Session, getF1SessionWeather } from "../services/f1Service";
@@ -41,12 +42,16 @@ function Home() {
   const [searchParams, setSearchParams] = useSearchParams();
   const hasRestoredRef = useRef(false);
   const { user } = useAuth();
+  const { showToast } = useToast();
   const {
     watchlist,
     history,
     toggleWatchlist: updateWatchlist,
     recordPlay,
     saveProgress,
+    removeFromContinueWatching,
+    restoreToContinueWatching,
+    startOver,
     clearHistory,
   } = useLibrary();
 
@@ -712,20 +717,25 @@ function getCleanMovieSynopsis(movie, genres = []) {
     })
     .filter((movie) => movie?.title && movie.title !== "Saved title");
 
-  // Single card per title from where user left off
+  // Single card per title from where user left off, strictly sorted by most recently played
+  const sortedHistory = useMemo(
+    () => [...history].sort((a, b) => (Number(b.watchedAt) || 0) - (Number(a.watchedAt) || 0)),
+    [history]
+  );
+
   const continueWatchingMovies = useMemo(() => {
     const seen = new Set();
     const result = [];
-    for (const item of history) {
+    for (const item of sortedHistory) {
       const id = String(item.tmdbId || item.id || "");
       if (!id || seen.has(id)) continue;
       seen.add(id);
-      if (!item.completed) {
+      if (!item.completed && !item.removedFromContinue) {
         result.push(item);
       }
     }
     return result.slice(0, 12);
-  }, [history]);
+  }, [sortedHistory]);
   const streamRecommendations = playerMovie
     ? movies
         .filter((movie) => String(movie.id) !== String(playerMovie.id))
@@ -805,6 +815,33 @@ function getCleanMovieSynopsis(movie, genres = []) {
       currentTime,
       resumePlayback: currentTime >= 15 && !movie.completed,
     }, movie.season, movie.episode);
+  }
+
+  function handleStartOver(movie) {
+    if (!movie) return;
+    const s = Number(movie.season || 1);
+    const e = Number(movie.episode || 1);
+    startOver(movie, { season: s, episode: e });
+    handlePlay(
+      {
+        ...movie,
+        currentTime: 0,
+        progressPercent: 0,
+        completed: false,
+        resumePlayback: false,
+      },
+      s,
+      e
+    );
+  }
+
+  function handleRemoveFromContinueWatching(movie) {
+    if (!movie) return;
+    removeFromContinueWatching(movie);
+    showToast(`Removed "${movie.title}" from Continue Watching`, {
+      type: "info",
+      onUndo: () => restoreToContinueWatching(movie),
+    });
   }
 
   function handleClosePlayer() {
@@ -1409,12 +1446,15 @@ function getCleanMovieSynopsis(movie, genres = []) {
                 <MovieRow
                   id="continue-watching"
                   title="Continue Watching"
-                  subtitle={`${continueWatchingMovies.length} ${continueWatchingMovies.length === 1 ? "title" : "titles"} in progress · pick up where you left off`}
+                  subtitle={`${continueWatchingMovies.length} ${continueWatchingMovies.length === 1 ? "title" : "titles"} in progress · sorted by most recently played`}
                   movies={continueWatchingMovies}
                   onSelect={handleSelectMovie}
                   onPlay={handleResume}
                   watchlist={watchlist}
                   onToggleWatchlist={toggleWatchlist}
+                  isContinueWatching={true}
+                  onRemoveFromContinueWatching={handleRemoveFromContinueWatching}
+                  onStartOver={handleStartOver}
                 />
               )}
 
@@ -1479,17 +1519,22 @@ function getCleanMovieSynopsis(movie, genres = []) {
                   onPlay={handleResume}
                   watchlist={watchlist}
                   onToggleWatchlist={toggleWatchlist}
+                  isContinueWatching={true}
+                  onRemoveFromContinueWatching={handleRemoveFromContinueWatching}
+                  onStartOver={handleStartOver}
                 />
               )}
               <MovieRow
                 id="recently-watched"
                 title="Recently Watched"
                 subtitle="Your latest titles are saved on this device"
-                movies={history}
+                movies={sortedHistory}
                 onSelect={handleSelectMovie}
                 onPlay={handleResume}
                 watchlist={watchlist}
                 onToggleWatchlist={toggleWatchlist}
+                isHistoryRow={true}
+                onStartOver={handleStartOver}
                 showCount
               />
               <div className="history-actions">
@@ -1745,18 +1790,39 @@ function getCleanMovieSynopsis(movie, genres = []) {
                     isTV: Boolean(playerMovie.mediaType === "tv" || playerMovie.isTV),
                   }}
                   onProgress={handlePlayerProgress}
+                  onStartOver={(activeMedia, ep) => {
+                    startOver(activeMedia || playerMovie, ep);
+                    setPlayerMovie((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            currentTime: 0,
+                            progressPercent: 0,
+                            completed: false,
+                            resumePlayback: false,
+                          }
+                        : prev
+                    );
+                  }}
                   seasons={playerSeasons}
                   episodes={playerEpisodes}
                   onSeasonChange={(newSeason) => {
                     setPlayerSeason(newSeason);
                     setPlayerEpisode(1);
-                    setPlayerMovie((prev) => ({
-                      ...prev,
+                    const updatedMedia = {
+                      ...playerMovie,
                       season: newSeason,
                       episode: 1,
                       currentTime: 0,
+                      progressPercent: 0,
+                      completed: false,
                       resumePlayback: false,
-                    }));
+                    };
+                    recordPlay(updatedMedia, { season: newSeason, episode: 1, resetProgress: true });
+                    setPlayerMovie(updatedMedia);
+                    try {
+                      sessionStorage.setItem("cineverse_current_stream", JSON.stringify(updatedMedia));
+                    } catch {}
                     setSearchParams((prev) => {
                       const next = new URLSearchParams(prev);
                       next.set("season", String(newSeason));
@@ -1766,13 +1832,20 @@ function getCleanMovieSynopsis(movie, genres = []) {
                   }}
                   onEpisodeChange={(newEpisode) => {
                     setPlayerEpisode(newEpisode);
-                    setPlayerMovie((prev) => ({
-                      ...prev,
+                    const updatedMedia = {
+                      ...playerMovie,
                       season: playerSeason,
                       episode: newEpisode,
                       currentTime: 0,
+                      progressPercent: 0,
+                      completed: false,
                       resumePlayback: false,
-                    }));
+                    };
+                    recordPlay(updatedMedia, { season: playerSeason, episode: newEpisode, resetProgress: true });
+                    setPlayerMovie(updatedMedia);
+                    try {
+                      sessionStorage.setItem("cineverse_current_stream", JSON.stringify(updatedMedia));
+                    } catch {}
                     setSearchParams((prev) => {
                       const next = new URLSearchParams(prev);
                       next.set("episode", String(newEpisode));

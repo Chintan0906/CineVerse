@@ -19,6 +19,10 @@ function MovieRow({
   showCount = false,
   isTop10 = false,
   prioritize = false,
+  isContinueWatching = false,
+  isHistoryRow = false,
+  onRemoveFromContinueWatching,
+  onStartOver,
 }) {
   const rowRef = useRef(null);
 
@@ -122,6 +126,10 @@ function MovieRow({
               onToggleWatchlist={onToggleWatchlist}
               rank={isTop10 ? index + 1 : undefined}
               prioritizeImage={(prioritize || isTop10) && index < 6}
+              isContinueWatching={isContinueWatching}
+              isHistoryRow={isHistoryRow}
+              onRemoveFromContinueWatching={onRemoveFromContinueWatching}
+              onStartOver={onStartOver}
             />
           </div>
         ))}

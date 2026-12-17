@@ -6,6 +6,8 @@ import {
   Star,
   Clock3,
   Film,
+  X,
+  RotateCcw,
 } from "lucide-react";
 import { useToast } from "../../context/ToastContext";
 import { prefetchMediaDetails } from "../../services/movieService";
@@ -26,6 +28,10 @@ function MovieCard({
   onToggleWatchlist,
   rank,
   prioritizeImage = false,
+  isContinueWatching = false,
+  isHistoryRow = false,
+  onRemoveFromContinueWatching,
+  onStartOver,
 }) {
   const [imageError, setImageError] = useState(false);
   const prefetchTimerRef = useRef(null);
@@ -50,7 +56,24 @@ function MovieCard({
 
   const isTv = Boolean(movie.mediaType === "tv" || movie.isTV);
   const resumeSeconds = Number(movie.currentTime) || 0;
-  const hasResumePoint = resumeSeconds >= 15 && !movie.completed;
+  const durationSeconds = Number(movie.durationSeconds) || 0;
+  const progressPct = Math.min(
+    100,
+    Math.max(
+      0,
+      Math.round(
+        Number(movie.progressPercent) ||
+          (durationSeconds > 0 ? (resumeSeconds / durationSeconds) * 100 : 0)
+      )
+    )
+  );
+  const isCompleted = Boolean(movie.completed || progressPct >= 95);
+  const hasResumePoint = !isCompleted && (resumeSeconds >= 15 || progressPct > 0);
+  const hasEpisodeProgress = Boolean(
+    isTv && (movie.watchedAt || isContinueWatching || isHistoryRow || (movie.season && movie.episode && (progressPct > 0 || isCompleted)))
+  );
+  const episodeCode = `S${movie.season || 1}:E${movie.episode || 1}`;
+  const hasHistoryActions = Boolean(movie.watchedAt || progressPct > 0 || isCompleted || resumeSeconds >= 15);
   const resumeHours = Math.floor(resumeSeconds / 3600);
   const resumeMinutes = Math.floor((resumeSeconds % 3600) / 60);
   const resumeRemainder = Math.floor(resumeSeconds % 60);
@@ -59,6 +82,9 @@ function MovieCard({
     : `${resumeMinutes}:${String(resumeRemainder).padStart(2, "0")}`;
 
   const handleCardClick = () => {
+    // Start the detail request before routing so the details page can reuse
+    // the in-flight request instead of showing catalogue fallbacks first.
+    prefetchMediaDetails(movie);
     if (onSelect) {
       onSelect(movie);
     }
@@ -131,15 +157,27 @@ function MovieCard({
             </div>
           )}
 
-          {/* Top Badges - Single Clean Priority Badge */}
+          {/* Top Badges - Completed / Episode Progress / Priority Badge */}
           <div className="movie-card-badges">
-            {rank ? (
+            {isCompleted ? (
+              <>
+                <span className="movie-badge completed-badge">
+                  <Check size={11} strokeWidth={3} aria-hidden="true" />
+                  Completed
+                </span>
+                {hasEpisodeProgress && (
+                  <span className="movie-badge episode-badge">
+                    {episodeCode}
+                  </span>
+                )}
+              </>
+            ) : rank ? (
               <span className="movie-badge top10-badge">
                 TOP 10
               </span>
-            ) : isTv && (movie.season || movie.episode) ? (
+            ) : hasEpisodeProgress ? (
               <span className="movie-badge episode-badge">
-                S{movie.season || 1} • E{movie.episode || 1}
+                {episodeCode}
               </span>
             ) : movie.isTV ? (
               <span className="movie-badge tv-badge">
@@ -152,17 +190,41 @@ function MovieCard({
             ) : null}
           </div>
 
-          {movie.progressPercent > 0 && !movie.completed && (
-            <div
-              className="movie-progress-track"
-              role="progressbar"
-              aria-label={`${movie.progressPercent}% watched`}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.min(100, movie.progressPercent)}
+          {progressPct > 0 && !isCompleted && (
+            <>
+              <span
+                className="movie-progress-percent-badge"
+                aria-label={`${progressPct}% watched`}
+              >
+                {progressPct}%
+              </span>
+              <div
+                className="movie-progress-track"
+                role="progressbar"
+                aria-label={`${progressPct}% watched`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progressPct}
+              >
+                <span style={{ width: `${progressPct}%` }} />
+              </div>
+            </>
+          )}
+
+          {/* Remove from Continue Watching */}
+          {onRemoveFromContinueWatching && (
+            <button
+              type="button"
+              className="continue-remove-button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onRemoveFromContinueWatching(movie);
+              }}
+              aria-label={`Remove ${movie.title} from Continue Watching`}
+              title="Remove from Continue Watching"
             >
-              <span style={{ width: `${Math.min(100, movie.progressPercent)}%` }} />
-            </div>
+              <X size={15} strokeWidth={2.5} aria-hidden="true" />
+            </button>
           )}
 
           {/* Watchlist Button */}
@@ -195,16 +257,44 @@ function MovieCard({
                   className={`card-play-button ${hasResumePoint ? "resume" : ""}`}
                   onClick={(event) => {
                     event.stopPropagation();
+                    prefetchMediaDetails(movie);
                     if (onPlay) onPlay(movie);
                     else handleCardClick();
                   }}
-                  aria-label={hasResumePoint ? `Resume ${movie.title} from ${resumeTimestamp}` : `Play ${movie.title}`}
-                  title={hasResumePoint ? `Resume from ${resumeTimestamp}` : "Play"}
+                  aria-label={
+                    hasResumePoint
+                      ? `Resume ${movie.title}${progressPct > 0 ? ` (${progressPct}%)` : ""}`
+                      : `Play ${movie.title}`
+                  }
+                  title={
+                    hasResumePoint
+                      ? `Resume${progressPct > 0 ? ` (${progressPct}%)` : ""}${resumeSeconds >= 15 ? ` · ${resumeTimestamp}` : ""}`
+                      : "Play"
+                  }
                 >
                   <Play size={18} fill="currentColor" />
-                  {hasResumePoint && <span>Resume {resumeTimestamp}</span>}
+                  {hasResumePoint && (
+                    <span>
+                      {progressPct > 0 ? `Resume ${progressPct}%` : `Resume ${resumeTimestamp}`}
+                    </span>
+                  )}
                 </button>
 
+                {onStartOver && hasHistoryActions && (
+                  <button
+                    type="button"
+                    className="card-restart-button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      prefetchMediaDetails(movie);
+                      onStartOver(movie);
+                    }}
+                    aria-label={`Start ${movie.title} over`}
+                    title="Start over"
+                  >
+                    <RotateCcw size={15} aria-hidden="true" />
+                  </button>
+                )}
               </div>
 
               <h3 className="card-overlay-title">{movie.title}</h3>
@@ -261,17 +351,40 @@ function MovieCard({
           </div>
 
           <div className="movie-card-meta">
-            {isTv && (movie.season || movie.episode) ? (
-              <span className="movie-episode-indicator" style={{ color: "#ffffff", fontWeight: 600 }}>
-                Season {movie.season || 1} · Ep {movie.episode || 1}
-              </span>
+            {hasEpisodeProgress ? (
+              <>
+                <span className="movie-episode-indicator" style={{ color: "#ffffff", fontWeight: 600 }}>
+                  {episodeCode}
+                </span>
+                {isCompleted ? (
+                  <>
+                    <span className="meta-separator">•</span>
+                    <span className="movie-completed-text">Completed</span>
+                  </>
+                ) : progressPct > 0 ? (
+                  <>
+                    <span className="meta-separator">•</span>
+                    <span className="movie-resume-pct-text">{progressPct}%</span>
+                  </>
+                ) : null}
+              </>
             ) : (
               <>
                 {movie.year && (
                   <span>{movie.year}</span>
                 )}
 
-                {movie.duration && (
+                {isCompleted ? (
+                  <>
+                    {movie.year && <span className="meta-separator">•</span>}
+                    <span className="movie-completed-text">Completed</span>
+                  </>
+                ) : progressPct > 0 ? (
+                  <>
+                    {movie.year && <span className="meta-separator">•</span>}
+                    <span className="movie-resume-pct-text">{progressPct}%</span>
+                  </>
+                ) : movie.duration ? (
                   <>
                     <span className="meta-separator">•</span>
                     <span className="movie-duration">
@@ -279,7 +392,7 @@ function MovieCard({
                       {movie.duration}
                     </span>
                   </>
-                )}
+                ) : null}
               </>
             )}
           </div>
