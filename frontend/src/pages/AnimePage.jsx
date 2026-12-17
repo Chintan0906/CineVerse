@@ -9,6 +9,7 @@ import MovieRow from "../components/movie/MovieRow";
 import MovieCard from "../components/movie/MovieCard";
 import { getAnimeCatalog } from "../services/movieService";
 import { useLibrary } from "../hooks/useLibrary";
+import { useHeroScrollBackdrop } from "../hooks/useHeroScrollBackdrop";
 import "../components/hero/HeroSlideshow.css";
 
 const ANIME_FILTERS = [
@@ -64,93 +65,7 @@ function AnimePage() {
 
   const hasHeroBackdrop = Boolean(catalog?.featured?.length > 0);
 
-  // Progressive hero backdrop blur, scale, and veil on scroll (matching Home & MovieDetails)
-  useEffect(() => {
-    const el = animeShellRef.current;
-    if (!el || !hasHeroBackdrop) return undefined;
-
-    let rafId = 0;
-    const updateScrollVars = () => {
-      rafId = 0;
-      const y = window.scrollY || 0;
-      const vh = window.innerHeight || 900;
-      const progress = Math.min(Math.max(y / (vh * 0.65), 0), 1);
-
-      el.style.setProperty("--scroll-blur", `${(progress * 24).toFixed(2)}px`);
-      el.style.setProperty("--scroll-brightness", `${(1 - progress * 0.58).toFixed(3)}`);
-      el.style.setProperty("--scroll-scale", `${(1 + progress * 0.065).toFixed(4)}`);
-      el.style.setProperty("--scroll-veil", `${(progress * 0.62).toFixed(3)}`);
-      el.style.setProperty("--hero-shift", `${(-progress * 28).toFixed(1)}px`);
-      el.style.setProperty("--hero-fade", `${(1 - progress * 0.72).toFixed(3)}`);
-    };
-
-    const onScroll = () => {
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(updateScrollVars);
-      }
-    };
-
-    updateScrollVars();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [hasHeroBackdrop]);
-
-  // Smooth IntersectionObserver + MutationObserver scroll-reveal for rows & discovery bar
-  useEffect(() => {
-    const root = animeShellRef.current;
-    if (!root || !hasHeroBackdrop) return undefined;
-
-    const mainEl = root.querySelector("main") || root;
-
-    if (typeof IntersectionObserver === "undefined") {
-      mainEl.querySelectorAll(".discovery-bar, .movie-section").forEach((node) => node.classList.add("is-revealed"));
-      return undefined;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight) {
-            entry.target.classList.add("is-revealed");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { rootMargin: "0px 0px 80px 0px", threshold: 0.01 }
-    );
-
-    const observeTargets = () => {
-      const targets = mainEl.querySelectorAll(".discovery-bar:not(.is-revealed), .movie-section:not(.is-revealed)");
-      targets.forEach((node) => {
-        const rect = node.getBoundingClientRect();
-        if (rect.top < window.innerHeight + 60) {
-          node.classList.add("is-revealed");
-        } else {
-          observer.observe(node);
-        }
-      });
-    };
-
-    observeTargets();
-
-    let mutationObserver;
-    if (typeof MutationObserver !== "undefined") {
-      mutationObserver = new MutationObserver(() => {
-        observeTargets();
-      });
-      mutationObserver.observe(mainEl, { childList: true, subtree: true });
-    }
-
-    return () => {
-      observer.disconnect();
-      if (mutationObserver) mutationObserver.disconnect();
-    };
-  }, [hasHeroBackdrop, loading, activeFilter]);
+  useHeroScrollBackdrop(animeShellRef, hasHeroBackdrop);
 
   const handleSelectMovie = (movie) => {
     if (!movie?.id) return;
@@ -290,6 +205,7 @@ function AnimePage() {
                 watchlist={watchlist}
                 onToggleWatchlist={updateWatchlist}
                 isTop10={true}
+                prioritize={true}
               />
             )}
 
