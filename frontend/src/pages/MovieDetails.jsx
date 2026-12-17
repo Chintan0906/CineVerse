@@ -43,6 +43,7 @@ import CineStreamPlayer from "../components/player/CineStreamPlayer";
 import StreamRecommendations from "../components/player/StreamRecommendations";
 import { useLibrary } from "../hooks/useLibrary";
 import { useToast } from "../context/ToastContext";
+import { useHeroScrollBackdrop } from "../hooks/useHeroScrollBackdrop";
 
 function MovieDetailsSkeleton({ onBack }) {
   return (
@@ -802,70 +803,30 @@ function MovieDetails() {
     return () => { active = false; };
   }, [id, isTvDetected, selectedSeason]);
 
-  // Progressive backdrop blur, subtle zoom, and hero parallax on scroll
+  useHeroScrollBackdrop(detailsPageRef, Boolean(movie?.id && !showPlayer), {
+    backdropSelector: ".details-fixed-backdrop",
+    heroSelector: ".details-hero-container",
+    hideOffscreen: false,
+    maxVeil: 0.56,
+  });
+
+  // Pause background trailer video when scrolled past the hero fold so details rows scroll smoothly.
   useEffect(() => {
-    const el = detailsPageRef.current;
-    if (!el || showPlayer) return undefined;
-
-    let rafId = 0;
-    const updateScrollVars = () => {
-      rafId = 0;
-      const y = window.scrollY || 0;
-      const vh = window.innerHeight || 900;
-      const progress = Math.min(Math.max(y / (vh * 0.65), 0), 1);
-
-      el.style.setProperty("--scroll-blur", `${(progress * 24).toFixed(2)}px`);
-      el.style.setProperty("--scroll-brightness", `${(1 - progress * 0.56).toFixed(3)}`);
-      el.style.setProperty("--scroll-scale", `${(1 + progress * 0.065).toFixed(4)}`);
-      el.style.setProperty("--scroll-veil", `${(progress * 0.56).toFixed(3)}`);
-      el.style.setProperty("--hero-shift", `${(-progress * 30).toFixed(1)}px`);
-      el.style.setProperty("--hero-fade", `${(1 - progress * 0.72).toFixed(3)}`);
-    };
-
-    const onScroll = () => {
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(updateScrollVars);
+    if (!movie?.id || showPlayer || !isTrailerMounted) return undefined;
+    let pausedForScroll = false;
+    const syncTrailerFold = () => {
+      const pastFold = (window.scrollY || 0) >= (window.innerHeight || 900) * 0.85;
+      if (pastFold && !pausedForScroll) {
+        pausedForScroll = true;
+        sendYouTubeCommand("pauseVideo");
+      } else if (!pastFold && pausedForScroll) {
+        pausedForScroll = false;
+        if (!showTrailer) sendYouTubeCommand("playVideo");
       }
     };
-
-    updateScrollVars();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [movie?.id, showPlayer]);
-
-  // Smooth IntersectionObserver scroll-reveal for Storyline, Episodes, Cast & Similar sections
-  useEffect(() => {
-    const root = detailsPageRef.current;
-    if (!root || showPlayer) return undefined;
-
-    const targets = root.querySelectorAll("[data-reveal]");
-    if (!targets.length) return undefined;
-
-    if (typeof IntersectionObserver === "undefined") {
-      targets.forEach((node) => node.classList.add("is-revealed"));
-      return undefined;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-revealed");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { rootMargin: "0px 0px -50px 0px", threshold: 0.06 }
-    );
-
-    targets.forEach((node) => observer.observe(node));
-    return () => observer.disconnect();
-  }, [movie?.id, episodes.length, displayCast.length, showPlayer]);
+    window.addEventListener("scroll", syncTrailerFold, { passive: true });
+    return () => window.removeEventListener("scroll", syncTrailerFold);
+  }, [movie?.id, showPlayer, isTrailerMounted, showTrailer]);
 
   const toggleWatchlist = (media) => {
     const target = media || movie;
@@ -1160,6 +1121,12 @@ function MovieDetails() {
         <div className="details-aura-glow" />
         <div
           className={`details-hero-bg ${isTrailerVisible && trailerKey ? "has-trailer" : ""}`}
+          style={{
+            backgroundImage: `url("${movie.backdrop || movie.poster}")`,
+          }}
+        />
+        <div
+          className="details-hero-bg-blur"
           style={{
             backgroundImage: `url("${movie.backdrop || movie.poster}")`,
           }}

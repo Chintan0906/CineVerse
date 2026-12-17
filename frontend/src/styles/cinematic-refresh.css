@@ -5318,26 +5318,51 @@ header.navbar:hover {
   background-size: cover !important;
   background-position: center 22% !important;
   background-repeat: no-repeat !important;
-  filter: blur(var(--scroll-blur, 0px)) brightness(var(--scroll-brightness, 1)) !important;
-  transform: scale(var(--scroll-scale, 1)) !important;
+  filter: none !important;
+  transform: translate3d(0, 0, 0) !important;
   transform-origin: center center !important;
-  will-change: transform, filter !important;
+  will-change: transform !important;
   transition: opacity 0.8s ease-in-out !important;
+}
+
+.details-fixed-backdrop .details-hero-bg-blur {
+  position: absolute !important;
+  inset: -24px !important;
+  z-index: 2 !important;
+  background-size: cover !important;
+  background-position: center 22% !important;
+  background-repeat: no-repeat !important;
+  filter: blur(14px) brightness(0.48) !important;
+  transform: translate3d(0, 0, 0) scale(1.04) !important;
+  opacity: max(0.001, var(--scroll-blur-opacity, 0)) !important;
+  will-change: opacity !important;
+  pointer-events: none !important;
 }
 
 .details-fixed-backdrop .details-hero-trailer-wrap {
   position: absolute !important;
   inset: -24px !important;
-  filter: blur(var(--scroll-blur, 0px)) brightness(var(--scroll-brightness, 1)) !important;
-  transform: scale(var(--scroll-scale, 1)) !important;
+  z-index: 1 !important;
+  filter: none !important;
+  transform: translate3d(0, 0, 0) !important;
   transform-origin: center center !important;
-  will-change: transform, filter !important;
+  will-change: opacity !important;
+}
+
+.details-fixed-backdrop .details-hero-trailer-wrap.visible {
+  opacity: var(--hero-trailer-fade, 1) !important;
+}
+
+.details-fixed-backdrop .details-hero-gradient-left,
+.details-fixed-backdrop .details-hero-gradient-bottom,
+.details-fixed-backdrop .details-hero-vignette {
+  z-index: 3 !important;
 }
 
 .details-scroll-veil {
   position: absolute !important;
   inset: 0 !important;
-  z-index: 3 !important;
+  z-index: 4 !important;
   pointer-events: none !important;
   opacity: var(--scroll-veil, 0) !important;
   background: linear-gradient(
@@ -5406,48 +5431,38 @@ header.navbar:hover {
   padding-bottom: clamp(64px, 9vh, 110px) !important;
 }
 
-/* Tactile glass cards over the blurred movie backdrop */
-.movie-details-page .details-facts-card,
-.movie-details-page .episode-card,
-.movie-details-page .actor-card {
-  background: linear-gradient(155deg, rgba(18, 24, 30, 0.76), rgba(10, 14, 18, 0.84)) !important;
-  backdrop-filter: blur(18px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+/* Tactile translucent cards over the blurred movie backdrop (avoid per-card backdrop-filter readbacks) */
+.movie-details-page .details-facts-card {
+  background: linear-gradient(155deg, rgba(18, 24, 30, 0.78), rgba(10, 14, 18, 0.86)) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
   box-shadow: 0 20px 44px rgba(0, 0, 0, 0.36) !important;
 }
 
-/* TasteSkill scroll-reveal section transitions */
-.movie-details-page [data-reveal="section"] {
-  opacity: 0;
-  transform: translateY(38px) scale(0.988);
-  will-change: opacity, transform;
-  transition:
-    opacity 0.74s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.78s cubic-bezier(0.22, 1, 0.36, 1);
+.movie-details-page .episode-card,
+.movie-details-page .actor-card {
+  background: linear-gradient(155deg, rgba(18, 24, 30, 0.86), rgba(10, 14, 18, 0.92)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.34) !important;
 }
 
+/* Keep sections & cards immediately ready for 60fps scroll without reveal hitches */
+.movie-details-page [data-reveal="section"],
 .movie-details-page [data-reveal="section"].is-revealed {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: none;
 }
 
-/* Staggered glide-up for Episodes & Cast cards */
 .movie-details-page .tv-episodes-section:not(.is-revealed) .episode-card,
-.movie-details-page .cast-section:not(.is-revealed) .actor-card {
-  opacity: 0;
-  transform: translateY(28px) scale(0.97);
-}
-
+.movie-details-page .cast-section:not(.is-revealed) .actor-card,
 .movie-details-page .tv-episodes-section.is-revealed .episode-card,
 .movie-details-page .cast-section.is-revealed .actor-card {
   opacity: 1;
-  transform: translateY(0) scale(1);
-  transition:
-    opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--stagger-idx, 0) * 48ms),
-    transform 0.68s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--stagger-idx, 0) * 48ms),
-    border-color 0.25s ease,
-    box-shadow 0.25s ease;
+  transform: none;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 /* Hover micro-interactions (TasteSkill House Rule 5: 2px-3px lift + 1.03 inner image zoom + button step/press) */
@@ -7700,6 +7715,14 @@ body {
   background: #ffffff !important;
   color: #070a0d !important;
   border-color: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.discovery-bar .btn-secondary,
+.discovery-bar .genre-filters button.active {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .ott-switcher-rail {

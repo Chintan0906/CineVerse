@@ -8,6 +8,7 @@ import HeroSlideshow from "../components/hero/HeroSlideshow";
 import MovieRow from "../components/movie/MovieRow";
 import MovieCard from "../components/movie/MovieCard";
 import { useLibrary } from "../hooks/useLibrary";
+import { useHeroScrollBackdrop } from "../hooks/useHeroScrollBackdrop";
 import {
   OTT_CATEGORIES,
   OTT_GENRES,
@@ -121,70 +122,7 @@ function OttPage() {
   const featuredList = useMemo(() => catalog?.featured || [], [catalog]);
   const hasHeroBackdrop = Boolean(!isFilteredView && !inlineQuery.trim() && featuredList.length > 0);
 
-  // Scoped scroll blur on hero backdrop & text fade (keeping cards untouched for 60fps scroll)
-  useEffect(() => {
-    const el = shellRef.current;
-    if (!el || !hasHeroBackdrop || loading || error) return undefined;
-
-    const backdropEl = el.querySelector(".hero-fixed-backdrop");
-    const heroEl = el.querySelector(".hero-slideshow");
-    let rafId = 0;
-    let lastProgress = -1;
-    let scrollIdleTimer = 0;
-
-    const updateScrollVars = () => {
-      rafId = 0;
-      const y = window.scrollY || 0;
-      const vh = window.innerHeight || 900;
-      const progress = Math.min(Math.max(y / (vh * 0.65), 0), 1);
-      const qProgress = Math.round(progress * 12) / 12;
-      if (qProgress === lastProgress) return;
-      lastProgress = qProgress;
-
-      const blurTarget = backdropEl || el;
-      const heroTarget = heroEl || el;
-      blurTarget.style.setProperty("--scroll-blur", `${(qProgress * 24).toFixed(0)}px`);
-      blurTarget.style.setProperty("--scroll-brightness", `${(1 - qProgress * 0.56).toFixed(2)}`);
-      blurTarget.style.setProperty("--scroll-scale", `${(1 + qProgress * 0.06).toFixed(3)}`);
-      blurTarget.style.setProperty("--scroll-veil", `${(qProgress * 0.56).toFixed(2)}`);
-      heroTarget.style.setProperty("--hero-shift", `${(-qProgress * 28).toFixed(1)}px`);
-      heroTarget.style.setProperty("--hero-fade", `${(1 - qProgress * 0.72).toFixed(2)}`);
-    };
-
-    const onScroll = () => {
-      if (!document.documentElement.classList.contains("is-scrolling")) {
-        document.documentElement.classList.add("is-scrolling");
-      }
-      if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
-      scrollIdleTimer = window.setTimeout(() => {
-        document.documentElement.classList.remove("is-scrolling");
-      }, 105);
-
-      if (!rafId) rafId = window.requestAnimationFrame(updateScrollVars);
-    };
-
-    updateScrollVars();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (rafId) window.cancelAnimationFrame(rafId);
-      if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
-      document.documentElement.classList.remove("is-scrolling");
-    };
-  }, [hasHeroBackdrop, loading, error]);
-
-  // Ensure discovery bar & sections reveal smoothly
-  useEffect(() => {
-    const root = shellRef.current;
-    if (!root || !hasHeroBackdrop || loading || error) return undefined;
-
-    const mainEl = root.querySelector("main") || root;
-    const targets = mainEl.querySelectorAll(".discovery-bar, .movie-section");
-    targets.forEach((node) => node.classList.add("is-revealed"));
-    return undefined;
-  }, [hasHeroBackdrop, loading, error, catalog]);
+  useHeroScrollBackdrop(shellRef, hasHeroBackdrop && !loading && !error);
 
   const handleSelectTitle = useCallback((movie) => {
     if (!movie) return;

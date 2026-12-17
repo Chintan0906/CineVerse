@@ -11,6 +11,7 @@ import {
 } from "../services/movieService";
 import { useLibrary } from "../hooks/useLibrary";
 import { useToast } from "../context/ToastContext";
+import { useHeroScrollBackdrop } from "../hooks/useHeroScrollBackdrop";
 
 function calculateAge(birthday, deathday) {
   if (!birthday) return null;
@@ -114,35 +115,14 @@ function ActorPage() {
     };
   }, [id]);
 
-  // Progressive scroll blur for actor backdrop
-  useEffect(() => {
-    const el = pageRef.current;
-    if (!el) return undefined;
-
-    let rafId = 0;
-    const updateScrollVars = () => {
-      rafId = 0;
-      const y = window.scrollY || 0;
-      const vh = window.innerHeight || 900;
-      const progress = Math.min(Math.max(y / (vh * 0.55), 0), 1);
-
-      el.style.setProperty("--scroll-blur", `${(progress * 24).toFixed(2)}px`);
-      el.style.setProperty("--scroll-brightness", `${(1 - progress * 0.52).toFixed(3)}`);
-      el.style.setProperty("--scroll-scale", `${(1 + progress * 0.06).toFixed(4)}`);
-      el.style.setProperty("--scroll-veil", `${(0.35 + progress * 0.55).toFixed(3)}`);
-    };
-
-    const onScroll = () => {
-      if (!rafId) rafId = window.requestAnimationFrame(updateScrollVars);
-    };
-
-    updateScrollVars();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [actor?.id]);
+  useHeroScrollBackdrop(pageRef, Boolean(actor?.id), {
+    backdropSelector: ".details-fixed-backdrop",
+    heroSelector: ".actor-hero-section",
+    hideOffscreen: false,
+    baseVeil: 0.35,
+    maxVeil: 0.55,
+    distanceRatio: 0.55,
+  });
 
   const handleGoBack = () => {
     if (location.key !== "default") {
@@ -221,6 +201,16 @@ function ActorPage() {
       <div className="details-fixed-backdrop" aria-hidden="true">
         <div
           className="details-hero-bg"
+          style={{
+            backgroundImage: actor?.backdrop
+              ? `url("${actor.backdrop}")`
+              : actor?.profile && actor.profile !== DEFAULT_AVATAR
+              ? `url("${actor.profile}")`
+              : "none",
+          }}
+        />
+        <div
+          className="details-hero-bg-blur"
           style={{
             backgroundImage: actor?.backdrop
               ? `url("${actor.backdrop}")`
