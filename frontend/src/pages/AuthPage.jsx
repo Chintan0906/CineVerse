@@ -15,7 +15,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { useLenis } from "../context/LenisContext";
 import CineVerseLogo from "../components/common/CineVerseLogo";
 import "./AuthPage.css";
 
@@ -85,7 +84,6 @@ function AuthPage({ mode }) {
   const isRegister = mode === "register";
   const navigate = useNavigate();
   const { login, register } = useAuth();
-  const lenis = useLenis();
 
   const showcaseSectionRef = useRef(null);
   const heroCopyRef = useRef(null);
@@ -183,23 +181,15 @@ function AuthPage({ mode }) {
 
     measureAndDraw();
 
-    if (lenis) {
-      lenis.on("scroll", onScroll);
-    } else {
-      window.addEventListener("scroll", onScroll, { passive: true });
-    }
+    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
 
     return () => {
-      if (lenis) {
-        lenis.off("scroll", onScroll);
-      } else {
-        window.removeEventListener("scroll", onScroll);
-      }
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [lenis]);
+  }, []);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -227,11 +217,7 @@ function AuthPage({ mode }) {
   function scrollToShowcase() {
     const target = showcaseSectionRef.current;
     if (!target) return;
-    if (lenis) {
-      lenis.scrollTo(target, { duration: 1.25 });
-    } else {
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function scrollToChapter(index) {
@@ -241,8 +227,7 @@ function AuthPage({ mode }) {
     if (!isDesktop) {
       const card = frameRefs.current[index];
       if (card) {
-        if (lenis) lenis.scrollTo(card, { offset: -90, duration: 1 });
-        else card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
       }
       setActiveChapter(index);
       return;
@@ -253,19 +238,11 @@ function AuthPage({ mode }) {
     const ratio = index / Math.max(SCREENSHOT_CHAPTERS.length - 1, 1);
     const destY = sectionTop + ratio * maxScroll;
 
-    if (lenis) {
-      lenis.scrollTo(destY, { duration: 1.15 });
-    } else {
-      window.scrollTo({ top: destY, behavior: "smooth" });
-    }
+    window.scrollTo({ top: destY, behavior: "smooth" });
   }
 
   function scrollToTopForm() {
-    if (lenis) {
-      lenis.scrollTo(0, { duration: 1.1 });
-    } else {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   const currentChapter = SCREENSHOT_CHAPTERS[activeChapter] || SCREENSHOT_CHAPTERS[0];
@@ -454,7 +431,7 @@ function AuthPage({ mode }) {
         </div>
       </section>
 
-      {/* SCREEN 2: LENIS SCROLL-SCRUBBED SCREENSHOT CHAPTERS (Tasteskill + Sheryians Showcase) */}
+      {/* SCREEN 2: SCROLL-SCRUBBED SCREENSHOT CHAPTERS */}
       <section
         id="auth-scroll-showcase"
         ref={showcaseSectionRef}

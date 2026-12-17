@@ -4,11 +4,9 @@ import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import Home from "./pages/Home";
 import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
-import { LenisProvider, useLenis } from "./context/LenisContext";
 import SpotlightSearch from "./components/common/SpotlightSearch";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 import { CineVerseEmblem } from "./components/common/CineVerseLogo";
-import "lenis/dist/lenis.css";
 import "./styles/global.css";
 import "./styles/cinematic-refresh.css";
 
@@ -88,22 +86,15 @@ function RouteLoadingFallback() {
 
 function AppRoutes() {
   const location = useLocation();
-  const lenis = useLenis();
 
   useEffect(() => {
-    if (lenis) {
-      lenis.scrollTo(0, { immediate: true });
-      const frame = window.requestAnimationFrame(() => lenis.resize());
-      return () => window.cancelAnimationFrame(frame);
-    }
     window.scrollTo(0, 0);
-    return undefined;
-  }, [location.pathname, lenis]);
+  }, [location.pathname]);
 
   useEffect(() => {
     document.title = "CineVerse | Beyond Entertainment";
 
-    document.documentElement.style.scrollBehavior = "auto";
+    document.documentElement.style.scrollBehavior = "smooth";
 
     if (import.meta.env.PROD && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch((error) => {
@@ -199,10 +190,8 @@ function App() {
     <AuthProvider>
       <ToastProvider>
         <BrowserRouter>
-          <LenisProvider>
-            <AppRoutes />
-            <SpotlightSearch />
-          </LenisProvider>
+          <AppRoutes />
+          <SpotlightSearch />
         </BrowserRouter>
       </ToastProvider>
     </AuthProvider>
