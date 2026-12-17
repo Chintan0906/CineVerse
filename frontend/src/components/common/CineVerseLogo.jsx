@@ -26,13 +26,6 @@ export function CineVerseEmblem({ size = 32, className = "" }) {
           <stop offset="0%" stopColor="#ffffff" />
           <stop offset="100%" stopColor="#d4d4d8" />
         </linearGradient>
-        <filter id="cv-emblem-glow" x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur stdDeviation="1.5" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
       </defs>
 
       {/* Cosmic Universe Orbit Ring */}
@@ -55,7 +48,6 @@ export function CineVerseEmblem({ size = 32, className = "" }) {
         stroke="url(#cv-emblem-c)"
         strokeWidth="5"
         strokeLinecap="round"
-        filter="url(#cv-emblem-glow)"
       />
 
       {/* Streaming Play Prism Core */}
@@ -65,7 +57,6 @@ export function CineVerseEmblem({ size = 32, className = "" }) {
         stroke="url(#cv-emblem-prism)"
         strokeWidth="1.8"
         strokeLinejoin="round"
-        filter="url(#cv-emblem-glow)"
       />
 
       {/* Celestial Flare Star */}

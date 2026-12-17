@@ -19,6 +19,7 @@ function HeroSlideshow({ featuredMovies = [], watchlist = [], onToggleWatchlist,
   const trailerIframeRef = useRef(null);
   const isMutedRef = useRef(true);
   const isTrailerPlayingRef = useRef(false);
+  const isOffscreenPausedRef = useRef(false);
 
   const currentMovie = featuredMovies[currentIndex];
   const activeTrailerKey =
@@ -171,6 +172,23 @@ function HeroSlideshow({ featuredMovies = [], watchlist = [], onToggleWatchlist,
     setCurrentIndex(index);
   };
 
+  // Pause hidden hero trailer video once scrolled past the hero fold so rows below scroll at full FPS.
+  useEffect(() => {
+    const syncPlaybackWithFold = () => {
+      const threshold = (window.innerHeight || 900) * 0.85;
+      const pastFold = (window.scrollY || 0) >= threshold;
+      if (pastFold && !isOffscreenPausedRef.current) {
+        isOffscreenPausedRef.current = true;
+        if (isTrailerPlayingRef.current) sendYouTubeCommand("pauseVideo");
+      } else if (!pastFold && isOffscreenPausedRef.current) {
+        isOffscreenPausedRef.current = false;
+        if (isTrailerPlayingRef.current) sendYouTubeCommand("playVideo");
+      }
+    };
+    window.addEventListener("scroll", syncPlaybackWithFold, { passive: true });
+    return () => window.removeEventListener("scroll", syncPlaybackWithFold);
+  }, []);
+
   // Touch gesture support for mobile swiping
   const [touchStartX, setTouchStartX] = useState(0);
   const [touchEndX, setTouchEndX] = useState(0);
@@ -235,6 +253,15 @@ function HeroSlideshow({ featuredMovies = [], watchlist = [], onToggleWatchlist,
                   />
                 )}
               </div>
+
+              {isActive && (
+                <div
+                  className="hero-slideshow-bg-blur"
+                  style={{
+                    backgroundImage: `url("${movie.backdrop || movie.poster}")`,
+                  }}
+                />
+              )}
 
               {isActive && isTrailerMounted && slideTrailerKey && (
                 <div className={`hero-trailer-wrap ${isTrailerVisible ? "visible" : ""}`}>

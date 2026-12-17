@@ -987,7 +987,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
   const isColdBoot = !hasBooted && !isStreamingQuery;
   const hasHeroBackdrop = Boolean(!searchQuery && activeTab === "Home" && !hasBrowseFilters && featuredList.length > 0);
 
-  // Progressive backdrop & trailer blur, subtle zoom, and hero parallax on scroll (scoped away from card grid)
+  // GPU-only crossfade blur, subtle zoom, and hero parallax on scroll without per-frame filter re-blurring.
   useEffect(() => {
     const el = homeShellRef.current;
     if (!el || !hasHeroBackdrop || (loading && isColdBoot) || error) return undefined;
@@ -997,37 +997,41 @@ function getCleanMovieSynopsis(movie, genres = []) {
 
     let rafId = 0;
     let lastProgress = -1;
-    let scrollIdleTimer = 0;
+    let lastHidden = null;
+
     const updateScrollVars = () => {
       rafId = 0;
       const y = window.scrollY || 0;
       const vh = window.innerHeight || 900;
+      const isPastHero = y >= vh * 0.9;
+
+      if (isPastHero !== lastHidden) {
+        lastHidden = isPastHero;
+        if (backdropEl) {
+          if (isPastHero) backdropEl.setAttribute("data-hidden", "true");
+          else backdropEl.removeAttribute("data-hidden");
+        }
+      }
+
+      if (isPastHero && lastProgress === 1) return;
+
       const progress = Math.min(Math.max(y / (vh * 0.65), 0), 1);
-      const quantizedProgress = Math.round(progress * 12) / 12;
+      const quantizedProgress = Math.round(progress * 20) / 20;
       if (quantizedProgress === lastProgress) return;
       lastProgress = quantizedProgress;
 
-      const quantizedBlur = (quantizedProgress * 24).toFixed(0);
       const blurTarget = backdropEl || el;
       const heroTarget = heroEl || el;
 
-      blurTarget.style.setProperty("--scroll-blur", `${quantizedBlur}px`);
-      blurTarget.style.setProperty("--scroll-brightness", `${(1 - quantizedProgress * 0.56).toFixed(2)}`);
-      blurTarget.style.setProperty("--scroll-scale", `${(1 + quantizedProgress * 0.06).toFixed(3)}`);
-      blurTarget.style.setProperty("--scroll-veil", `${(quantizedProgress * 0.56).toFixed(2)}`);
-      heroTarget.style.setProperty("--hero-shift", `${(-quantizedProgress * 28).toFixed(1)}px`);
-      heroTarget.style.setProperty("--hero-fade", `${(1 - quantizedProgress * 0.72).toFixed(2)}`);
+      blurTarget.style.setProperty("--scroll-blur-opacity", quantizedProgress.toFixed(2));
+      blurTarget.style.setProperty("--hero-trailer-fade", (1 - quantizedProgress * 0.92).toFixed(2));
+      blurTarget.style.setProperty("--scroll-scale", (1 + quantizedProgress * 0.05).toFixed(3));
+      blurTarget.style.setProperty("--scroll-veil", (quantizedProgress * 0.62).toFixed(2));
+      heroTarget.style.setProperty("--hero-shift", `${(-quantizedProgress * 26).toFixed(1)}px`);
+      heroTarget.style.setProperty("--hero-fade", (1 - quantizedProgress * 0.72).toFixed(2));
     };
 
     const onScroll = () => {
-      if (!document.documentElement.classList.contains("is-scrolling")) {
-        document.documentElement.classList.add("is-scrolling");
-      }
-      if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
-      scrollIdleTimer = window.setTimeout(() => {
-        document.documentElement.classList.remove("is-scrolling");
-      }, 105);
-
       if (!rafId) {
         rafId = window.requestAnimationFrame(updateScrollVars);
       }
@@ -1040,51 +1044,9 @@ function getCleanMovieSynopsis(movie, genres = []) {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       if (rafId) window.cancelAnimationFrame(rafId);
-      if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
-      document.documentElement.classList.remove("is-scrolling");
+      if (backdropEl) backdropEl.removeAttribute("data-hidden");
     };
   }, [hasHeroBackdrop, loading, isColdBoot, error]);
-
-  // Lightweight IntersectionObserver scroll-reveal for rows & discovery bar (no MutationObserver)
-  useEffect(() => {
-    const root = homeShellRef.current;
-    if (!root || !hasHeroBackdrop || (loading && isColdBoot) || error) return undefined;
-
-    const mainEl = root.querySelector("main") || root;
-    const targets = mainEl.querySelectorAll(".discovery-bar, .movie-section");
-    if (!targets.length) return undefined;
-
-    if (typeof IntersectionObserver === "undefined") {
-      targets.forEach((node) => node.classList.add("is-revealed"));
-      return undefined;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight + 120) {
-            entry.target.classList.add("is-revealed");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { rootMargin: "0px 0px 140px 0px", threshold: 0.01 }
-    );
-
-    targets.forEach((node) => {
-      if (node.classList.contains("is-revealed")) return;
-      const rect = node.getBoundingClientRect();
-      if (rect.top < window.innerHeight + 120) {
-        node.classList.add("is-revealed");
-      } else {
-        observer.observe(node);
-      }
-    });
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [hasHeroBackdrop, loading, isColdBoot, error, categories.length, featuredList.length]);
 
   // Handle Escape key
   function handleModalKeyDown(event) {

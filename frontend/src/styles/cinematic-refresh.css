@@ -232,11 +232,11 @@ body {
   overscroll-behavior-y: auto;
   scroll-behavior: auto !important;
   scroll-snap-type: none !important;
+  contain: layout style;
 }
 
-/* Disable card hover hit-testing while scrolling so cards flying under the mouse never lag */
-html.is-scrolling .movie-card {
-  pointer-events: none !important;
+.movie-section {
+  contain: layout style;
 }
 
 .movie-row-item {
@@ -252,7 +252,7 @@ html.is-scrolling .movie-card {
   flex: 1 1 auto !important;
   border-radius: 12px !important;
   transform-origin: center bottom;
-  transition: transform 240ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 240ms ease !important;
+  transition: transform 240ms cubic-bezier(0.2, 0.7, 0.2, 1) !important;
 }
 
 /* =====================================================
@@ -898,15 +898,15 @@ input,
   padding: 0 14px !important;
   border: 1px solid rgba(245, 249, 248, 0.22) !important;
   border-radius: 999px !important;
-  background: rgba(7, 10, 12, 0.62) !important;
+  background: rgba(12, 16, 20, 0.8) !important;
   color: rgba(243, 249, 247, 0.88) !important;
   font-size: 13px !important;
   font-weight: 650 !important;
   line-height: 1 !important;
   white-space: nowrap !important;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2), inset 0 1px rgba(255, 255, 255, 0.06) !important;
-  backdrop-filter: blur(14px) saturate(135%) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(135%) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18), inset 0 1px rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   transition:
     color 180ms ease,
     background-color 180ms ease,
@@ -954,10 +954,10 @@ input,
 .navbar .nav-watchlist-button,
 .navbar .nav-search-button {
   border-color: rgba(245, 249, 248, 0.24) !important;
-  background: rgba(7, 10, 12, 0.66) !important;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2), inset 0 1px rgba(255, 255, 255, 0.06) !important;
-  backdrop-filter: blur(14px) saturate(135%) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(135%) !important;
+  background: rgba(12, 16, 20, 0.82) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18), inset 0 1px rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .navbar .nav-profile-pill:hover,
@@ -4006,10 +4006,10 @@ html body .app-shell > main > .hero-slideshow .hero-slideshow-bg {
   --spring: cubic-bezier(0.22, 1, 0.36, 1);
   --cv-motion: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  /* Optical Liquid Glass Tokens (Layered Refraction & Specular Physics) */
-  --lg-blur: blur(28px) saturate(180%) contrast(106%);
-  --lg-blur-deep: blur(34px) saturate(190%) contrast(108%);
-  --lg-blur-subtle: blur(18px) saturate(160%);
+  /* Optical Liquid Glass Tokens (fast GPU blur without heavy contrast/saturate readback passes) */
+  --lg-blur: blur(10px);
+  --lg-blur-deep: blur(14px);
+  --lg-blur-subtle: blur(8px);
 
   /* Liquid Glass Surfaces */
   --lg-surface-base: linear-gradient(
@@ -4544,10 +4544,10 @@ html {
 
 /* Keep the artwork visible through the navigation pills. */
 .navbar .nav-link {
-  border-color: rgba(255, 255, 255, 0.3) !important;
-  background: rgba(7, 10, 12, 0.24) !important;
-  backdrop-filter: blur(8px) saturate(125%) !important;
-  -webkit-backdrop-filter: blur(8px) saturate(125%) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  background: rgba(10, 14, 18, 0.72) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .navbar .nav-link:hover {
@@ -4569,10 +4569,10 @@ html {
 .navbar .nav-profile-pill,
 .navbar .nav-watchlist-button,
 .navbar .nav-search-button {
-  border-color: rgba(255, 255, 255, 0.3) !important;
-  background: rgba(7, 10, 12, 0.24) !important;
-  backdrop-filter: blur(8px) saturate(125%) !important;
-  -webkit-backdrop-filter: blur(8px) saturate(125%) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  background: rgba(10, 14, 18, 0.72) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .navbar .nav-profile-pill:hover,
@@ -5557,12 +5557,28 @@ header.navbar:hover {
 }
 
 .hero-slide-bg-layer.active .hero-slideshow-bg {
-  filter: blur(var(--scroll-blur, 0px)) brightness(var(--scroll-brightness, 1)) !important;
-  transform: translate3d(0, 0, 0) scale(var(--scroll-scale, 1)) !important;
-  will-change: transform, filter !important;
+  filter: none !important;
+  transform: translate3d(0, 0, 0) !important;
+  will-change: transform !important;
+}
+
+/* Pre-blurred static layer crossfades smoothly on scroll via GPU opacity only (fixed transform prevents blur cache invalidation). */
+.hero-slideshow-bg-blur {
+  position: absolute !important;
+  inset: -24px !important;
+  background-size: cover !important;
+  background-position: center top !important;
+  background-repeat: no-repeat !important;
+  filter: blur(14px) brightness(0.48) !important;
+  transform: translate3d(0, 0, 0) scale(1.04) !important;
+  opacity: max(0.001, var(--scroll-blur-opacity, 0)) !important;
+  will-change: opacity !important;
+  pointer-events: none !important;
+  z-index: 2 !important;
 }
 
 .hero-slide-bg-layer:not(.active) .hero-slideshow-bg,
+.hero-slide-bg-layer:not(.active) .hero-slideshow-bg-blur,
 .hero-slide-bg-layer:not(.active) .hero-trailer-wrap {
   filter: none !important;
   transform: none !important;
@@ -5582,10 +5598,20 @@ header.navbar:hover {
 .hero-fixed-backdrop .hero-trailer-wrap {
   position: absolute !important;
   inset: -24px !important;
-  filter: blur(var(--scroll-blur, 0px)) brightness(var(--scroll-brightness, 1)) !important;
-  transform: translate3d(0, 0, 0) scale(var(--scroll-scale, 1)) !important;
+  z-index: 1 !important;
+  filter: none !important;
+  transform: translate3d(0, 0, 0) !important;
   transform-origin: center center !important;
-  will-change: transform, filter !important;
+  will-change: opacity !important;
+}
+
+.hero-fixed-backdrop .hero-trailer-wrap.visible {
+  opacity: var(--hero-trailer-fade, 1) !important;
+}
+
+.hero-fixed-backdrop[data-hidden="true"] {
+  visibility: hidden !important;
+  opacity: 0 !important;
 }
 
 .hero-slide-item:not(.active) * {
@@ -5637,20 +5663,17 @@ header.navbar:hover {
   z-index: 3 !important;
 }
 
-/* Smooth GPU-only glide-up reveal for Discovery Bar & Movie Sections over blurred hero */
+/* Keep Discovery Bar & Movie Sections immediately visible (zero scroll-triggered transitions or layout jumps). */
 .app-shell.has-hero-backdrop .discovery-bar,
 .app-shell.has-hero-backdrop .movie-section {
-  opacity: 0;
-  transform: translate3d(0, 18px, 0);
-  transition:
-    opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 1;
+  transform: none;
 }
 
 .app-shell.has-hero-backdrop .discovery-bar.is-revealed,
 .app-shell.has-hero-backdrop .movie-section.is-revealed {
   opacity: 1;
-  transform: translate3d(0, 0, 0);
+  transform: none;
 }
 
 @media (max-width: 768px) {
@@ -5751,13 +5774,21 @@ button:not(.indicator):not(.movie-card-trigger):not(:disabled):active,
     rgba(255, 255, 255, 0.05) 55%,
     rgba(255, 255, 255, 0.09) 100%
   ) !important;
-  backdrop-filter: blur(14px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(150%) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
   border: 1px solid rgba(255, 255, 255, 0.22) !important;
   box-shadow:
     0 8px 24px rgba(0, 0, 0, 0.28),
     inset 0 1px 0.5px rgba(255, 255, 255, 0.36),
     inset 0 -1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+.hero-btn-info,
+.hero-btn-list,
+.hero-btn-sound {
+  background: rgba(14, 19, 25, 0.8) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .nav-search-button,

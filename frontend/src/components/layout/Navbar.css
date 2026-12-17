@@ -16,12 +16,12 @@
   justify-content: space-between;
   background: linear-gradient(
     180deg,
-    rgba(6, 9, 13, 0.72) 0%,
-    rgba(6, 9, 13, 0.45) 60%,
-    rgba(6, 9, 13, 0.1) 100%
+    rgba(6, 9, 13, 0.86) 0%,
+    rgba(6, 9, 13, 0.68) 65%,
+    rgba(6, 9, 13, 0.25) 100%
   );
-  backdrop-filter: blur(28px) saturate(180%) contrast(106%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%) contrast(106%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition: background 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
