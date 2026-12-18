@@ -399,6 +399,7 @@ function normalizeTMDBMovie(item, isTvOverride = false) {
   return {
     id: String(item.id),
     tmdbId: item.id,
+    imdbId: item.imdb_id || item.external_ids?.imdb_id || "",
     title: item.title || item.name || "Untitled",
     year,
     rating,

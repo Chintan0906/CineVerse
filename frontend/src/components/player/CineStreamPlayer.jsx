@@ -357,9 +357,13 @@ const STREAM_SERVERS = [
     quality: "1080p / 4K HD",
     speed: "PrimeSrc Multi-CDN",
     badge: "Cloud Mirror",
-    getUrl: (tmdbId, isTv, season, episode) => {
-      return isTv
-        ? `https://primesrc.me/embed/tv?tmdb=${tmdbId}&season=${season || 1}&episode=${episode || 1}`
+    getUrl: (tmdbId, isTv, season, episode, currentTime, media) => {
+      if (isTv) {
+        return `https://primesrc.me/embed/tv?tmdb=${tmdbId}&season=${season || 1}&episode=${episode || 1}`;
+      }
+      const imdbId = media?.imdbId || media?.imdb_id;
+      return imdbId
+        ? `https://primesrc.me/embed/movie?imdb=${imdbId}`
         : `https://primesrc.me/embed/movie?tmdb=${tmdbId}`;
     },
   },
@@ -409,6 +413,244 @@ const STREAM_SERVERS = [
       return isTv
         ? `https://moviesapi.vip/tv/${tmdbId}/${season || 1}/${episode || 1}`
         : `https://moviesapi.vip/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "vixsrc",
+    name: "Server 25",
+    quality: "1080p / 4K Pro",
+    speed: "VixSrc Edge",
+    badge: "4K Stream",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vixsrc.to/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://vixsrc.to/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "hdmovies",
+    name: "Server 26",
+    quality: "1080p Direct Play",
+    speed: "HDMovies Mirror",
+    badge: "Direct Feed",
+    getUrl: (tmdbId, isTv, season, episode, currentTime, media) => {
+      const imdbId = media?.imdbId || media?.imdb_id || tmdbId;
+      return `https://geffe448mik.com/play/${imdbId}`;
+    },
+  },
+  {
+    id: "mplay",
+    name: "Server 27",
+    quality: "1080p Adaptive HD",
+    speed: "MPlay CDN",
+    badge: "Fast Mirror",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://rozgarlelo.modiplay.xyz/embed/tmdb/tv?id=${tmdbId}&season=${season || 1}&episode=${episode || 1}`
+        : `https://rozgarlelo.modiplay.xyz/embed/tmdb/movie?id=${tmdbId}`;
+    },
+  },
+  {
+    id: "vidking",
+    name: "Server 28",
+    quality: "1080p Ultra HD",
+    speed: "VidKing Player",
+    badge: "HD Stream",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://www.vidking.net/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://www.vidking.net/embed/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "rive",
+    name: "Server 29",
+    quality: "1080p / Multi-CDN",
+    speed: "RiveStream",
+    badge: "Multi-Source",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://www.rivestream.app/embed?type=tv&id=${tmdbId}&season=${season || 1}&episode=${episode || 1}`
+        : `https://www.rivestream.app/embed?type=movie&id=${tmdbId}`;
+    },
+  },
+  {
+    id: "peachify",
+    name: "Server 30",
+    quality: "1080p Cloud HD",
+    speed: "Peachify Edge",
+    badge: "Fast CDN",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://peachify.top/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://peachify.top/embed/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "nxsha_prime",
+    name: "Server 31",
+    quality: "1080p Multi-Lang I",
+    speed: "Global OrVid Node",
+    badge: "Multi-Lang",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://nxsha.space/embed/tv/${tmdbId}/${season || 1}/${episode || 1}?server=OrVid-%5BMulti-Lang%5D`
+        : `https://nxsha.space/embed/movie/${tmdbId}?server=OrVid-%5BMulti-Lang%5D`;
+    },
+  },
+  {
+    id: "nxsha_netflix",
+    name: "Server 32",
+    quality: "1080p Multi-Lang II",
+    speed: "Global ZetPly Node",
+    badge: "Multi-Lang",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://nxsha.space/embed/tv/${tmdbId}/${season || 1}/${episode || 1}?server=ZetPly-%5BMulti-Lang%5D`
+        : `https://nxsha.space/embed/movie/${tmdbId}?server=ZetPly-%5BMulti-Lang%5D`;
+    },
+  },
+  {
+    id: "nxsha_hotstar",
+    name: "Server 33",
+    quality: "1080p Multi-Lang III",
+    speed: "Global QsPly Node",
+    badge: "Multi-Lang",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://nxsha.space/embed/tv/${tmdbId}/${season || 1}/${episode || 1}?server=QsPly-%5BMulti-Lang%5D`
+        : `https://nxsha.space/embed/movie/${tmdbId}?server=QsPly-%5BMulti-Lang%5D`;
+    },
+  },
+  {
+    id: "vixsrc_italy",
+    name: "Server 34",
+    quality: "1080p Italian Audio",
+    speed: "VixSrc Italy",
+    badge: "Italy (IT)",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vixsrc.to/tv/${tmdbId}/${season || 1}/${episode || 1}?lang=it`
+        : `https://vixsrc.to/movie/${tmdbId}?lang=it`;
+    },
+  },
+  {
+    id: "frembed_fr",
+    name: "Server 35",
+    quality: "1080p French Stream",
+    speed: "Frembed Mirror",
+    badge: "French (FR)",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://frembed.uno/embed/serie/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://frembed.uno/embed/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "superflix_jade",
+    name: "Server 36",
+    quality: "1080p PT-BR / Dubbed",
+    speed: "Jade Brazil Node",
+    badge: "PT-BR",
+    getUrl: (tmdbId, isTv, season, episode, currentTime, media) => {
+      const id = media?.imdbId || media?.imdb_id || tmdbId;
+      return isTv
+        ? `https://superflixapi.lifestyle/serie/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://superflixapi.lifestyle/filme/${id}`;
+    },
+  },
+  ...[
+    { id: "nxsha_es", badge: "Spanish", lang: "es", label: "Spanish Audio" },
+    { id: "nxsha_hi", badge: "Hindi", lang: "hi", label: "Hindi Audio" },
+    { id: "nxsha_ta", badge: "Tamil", lang: "ta", label: "Tamil Audio" },
+    { id: "nxsha_te", badge: "Telugu", lang: "te", label: "Telugu Audio" },
+    { id: "nxsha_ar", badge: "Arabic", lang: "ar", label: "Arabic Subs/Audio" },
+    { id: "nxsha_fr2", badge: "French II", lang: "fr", label: "French Multi-CDN" },
+    { id: "nxsha_br", badge: "Brazil", lang: "pt-br", label: "Portuguese BR" },
+    { id: "nxsha_ru", badge: "Russian", lang: "ru", label: "Russian Audio" },
+    { id: "nxsha_de", badge: "German", lang: "de", label: "German Audio" },
+    { id: "nxsha_it2", badge: "Italy II", lang: "it", label: "Italian Multi-CDN" },
+    { id: "nxsha_ja", badge: "Japanese", lang: "ja", label: "Japanese Audio" },
+    { id: "nxsha_pl", badge: "Polish", lang: "pl", label: "Polish Audio" },
+    { id: "nxsha_pt", badge: "Portuguese", lang: "pt", label: "Portuguese Audio" },
+    { id: "nxsha_th", badge: "Thai", lang: "th", label: "Thai Audio" },
+    { id: "nxsha_tr", badge: "Turkish", lang: "tr", label: "Turkish Audio" },
+  ].map((entry, idx) => ({
+    id: entry.id,
+    name: `Server ${37 + idx}`,
+    quality: `1080p ${entry.label}`,
+    speed: "Global Regional CDN",
+    badge: entry.badge,
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://nxsha.space/embed/tv/${tmdbId}/${season || 1}/${episode || 1}?lang=${entry.lang}`
+        : `https://nxsha.space/embed/movie/${tmdbId}?lang=${entry.lang}`;
+    },
+  })),
+  {
+    id: "vidnest_anime_sub",
+    name: "Server 52",
+    quality: "1080p Anime (SUB)",
+    speed: "VidNest Anime SUB",
+    badge: "Anime SUB",
+    getUrl: (tmdbId, isTv, season, episode, currentTime, media, anilistId) => {
+      const id = anilistId || tmdbId;
+      return `https://vidnest.fun/anime/${id}/${episode || 1}/sub`;
+    },
+  },
+  {
+    id: "vidnest_anime_dub",
+    name: "Server 53",
+    quality: "1080p Anime (DUB)",
+    speed: "VidNest Anime DUB",
+    badge: "Anime DUB",
+    getUrl: (tmdbId, isTv, season, episode, currentTime, media, anilistId) => {
+      const id = anilistId || tmdbId;
+      return `https://vidnest.fun/anime/${id}/${episode || 1}/dub`;
+    },
+  },
+  {
+    id: "videasy_anime",
+    name: "Server 54",
+    quality: "1080p Anime Max",
+    speed: "Videasy Anime CDN",
+    badge: "Anime Max",
+    getUrl: (tmdbId, isTv, season, episode, currentTime, media, anilistId) => {
+      const id = anilistId || tmdbId;
+      return `https://player.videasy.to/anime/${id}/${episode || 1}`;
+    },
+  },
+  {
+    id: "vidlink_anime",
+    name: "Server 55",
+    quality: "1080p Anime Echo",
+    speed: "VidLink Anime Pro",
+    badge: "Anime Echo",
+    getUrl: (tmdbId, isTv, season, episode, currentTime, media, anilistId) => {
+      const id = anilistId || tmdbId;
+      return `https://vidlink.pro/anime/${id}/${episode || 1}?fallback=true`;
+    },
+  },
+  {
+    id: "autoembed_anime",
+    name: "Server 56",
+    quality: "1080p Anime Asia",
+    speed: "AutoEmbed Anime",
+    badge: "Anime Asia",
+    getUrl: (tmdbId, isTv, season, episode, currentTime, media, anilistId) => {
+      const id = anilistId || tmdbId;
+      return `https://autoembed.cc/embed/player.php?id=${id}&ep=${episode || 1}`;
+    },
+  },
+  {
+    id: "moviesapi_anime",
+    name: "Server 57",
+    quality: "1080p Anime Bravo",
+    speed: "MoviesAPI Anime",
+    badge: "Anime Bravo",
+    getUrl: (tmdbId, isTv, season, episode, currentTime, media, anilistId) => {
+      const id = anilistId || tmdbId;
+      return `https://moviesapi.to/anime/${id}-${episode || 1}`;
     },
   },
 ];
@@ -683,6 +925,7 @@ function CineStreamPlayer({
     return LEGACY_SUB_SERVERS[0];
   });
   const [anilistId, setAnilistId] = useState(null);
+  const [resolvedImdbId, setResolvedImdbId] = useState(() => media?.imdbId || media?.imdb_id || "");
   const [reloadKey, setReloadKey] = useState(0);
   const [isChanging, setIsChanging] = useState(false);
   const [showAudioSubModal, setShowAudioSubModal] = useState(false);
@@ -863,6 +1106,51 @@ function CineStreamPlayer({
       active = false;
     };
   }, [media?.title, currSeason]);
+
+  // Resolve IMDb ID from TMDB external_ids if not already provided on media (for Hdmovies / Primesrc / Jade)
+  useEffect(() => {
+    const existingImdb = media?.imdbId || media?.imdb_id;
+    if (existingImdb) {
+      setResolvedImdbId(existingImdb);
+      return undefined;
+    }
+    if (!tmdbId || !/^\d+$/.test(tmdbId)) return undefined;
+
+    const cacheKey = `cine_imdb_id_${isTv ? "tv" : "movie"}_${tmdbId}`;
+    try {
+      const cached = sessionStorage.getItem(cacheKey);
+      if (cached) {
+        setResolvedImdbId(cached);
+        return undefined;
+      }
+    } catch {}
+
+    let active = true;
+    const isLocal =
+      typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+    const apiBase =
+      import.meta.env.VITE_API_BASE_URL ||
+      (isLocal ? "http://localhost:3000/api" : "/api");
+
+    fetch(`${apiBase}/tmdb/${isTv ? "tv" : "movie"}/${tmdbId}/external_ids`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active) return;
+        const foundImdb = json?.imdb_id || "";
+        if (foundImdb) {
+          setResolvedImdbId(foundImdb);
+          try {
+            sessionStorage.setItem(cacheKey, foundImdb);
+          } catch {}
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [tmdbId, isTv, media?.imdbId, media?.imdb_id]);
 
   // Available seasons list
   const rawSeasons = (seasons?.length ? seasons : media?.seasons || media?.availableSeasons || [])
@@ -1369,7 +1657,7 @@ function CineStreamPlayer({
         currSeason,
         currEpisode,
         serverStartTime,
-        media,
+        resolvedImdbId ? { ...media, imdbId: resolvedImdbId } : media,
         anilistId
       );
 
