@@ -150,10 +150,36 @@ function readLibrary() {
       lists: normalizedLists,
       history: cleanHistory,
       followedActors: Array.isArray(saved.followedActors) ? saved.followedActors : [],
+      skippedTitles: Array.isArray(saved.skippedTitles) ? saved.skippedTitles : [],
+      ratings: saved.ratings && typeof saved.ratings === "object" ? saved.ratings : {},
     };
   } catch {
     const defaultLists = normalizeListsState(null, []);
-    return { watchlist: [], lists: defaultLists, history: [], followedActors: [] };
+    return {
+      watchlist: [],
+      lists: defaultLists,
+      history: [],
+      followedActors: [],
+      skippedTitles: [],
+      ratings: {},
+    };
+  }
+}
+
+export function getClientProfileId() {
+  try {
+    const key = "cineverse.profile.id";
+    let pid = window.localStorage.getItem(key);
+    if (!pid) {
+      pid =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `cv-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage.setItem(key, pid);
+    }
+    return pid;
+  } catch {
+    return "guest-default";
   }
 }
 
@@ -175,6 +201,8 @@ function mediaSnapshot(media) {
     duration: media.duration || "",
     mediaType: media.mediaType === "tv" || media.isTV ? "tv" : "movie",
     isTV: media.mediaType === "tv" || Boolean(media.isTV),
+    originalLanguage: media.originalLanguage || media.original_language || "",
+    runtimeMinutes: Number(media.runtimeMinutes || media.runtime) || 0,
     season: media.season || 1,
     episode: media.episode || 1,
   };
@@ -620,11 +648,95 @@ export function useLibrary() {
     });
   }, [update]);
 
+  const skipTitle = useCallback((media) => {
+    const snap = mediaSnapshot(media);
+    const id = String(snap?.id || (typeof media === "string" || typeof media === "number" ? media : "")).trim();
+    if (!id) return;
+
+    update((current) => {
+      const list = Array.isArray(current.skippedTitles) ? current.skippedTitles : [];
+      if (list.some((item) => String(item.id) === id)) return current;
+      const entry = {
+        id,
+        title: snap?.title || media?.title || "",
+        genres: snap?.genres || [],
+        originalLanguage: snap?.originalLanguage || "",
+        mediaType: snap?.mediaType || "movie",
+        skippedAt: Date.now(),
+      };
+      return {
+        ...current,
+        skippedTitles: [entry, ...list].slice(0, 120),
+      };
+    });
+  }, [update]);
+
+  const unskipTitle = useCallback((mediaOrId) => {
+    const id = String(
+      typeof mediaOrId === "object" ? mediaOrId?.tmdbId || mediaOrId?.id || "" : mediaOrId || ""
+    ).trim();
+    if (!id) return;
+
+    update((current) => ({
+      ...current,
+      skippedTitles: (current.skippedTitles || []).filter((item) => String(item.id) !== id),
+    }));
+  }, [update]);
+
+  const rateTitle = useCallback((media, score) => {
+    const snap = mediaSnapshot(media);
+    if (!snap) return;
+    const numericScore = Math.max(0, Math.min(5, Number(score) || 0));
+
+    update((current) => {
+      const prevRatings = current.ratings && typeof current.ratings === "object" ? current.ratings : {};
+      const nextRatings = { ...prevRatings };
+      let nextSkipped = Array.isArray(current.skippedTitles) ? [...current.skippedTitles] : [];
+
+      if (numericScore === 0 || prevRatings[snap.id]?.score === numericScore) {
+        delete nextRatings[snap.id];
+      } else {
+        nextRatings[snap.id] = {
+          id: snap.id,
+          score: numericScore,
+          title: snap.title,
+          genres: snap.genres,
+          originalLanguage: snap.originalLanguage,
+          mediaType: snap.mediaType,
+          ratedAt: Date.now(),
+        };
+        if (numericScore <= 2 && !nextSkipped.some((s) => String(s.id) === snap.id)) {
+          nextSkipped = [
+            {
+              id: snap.id,
+              title: snap.title,
+              genres: snap.genres,
+              originalLanguage: snap.originalLanguage,
+              mediaType: snap.mediaType,
+              skippedAt: Date.now(),
+            },
+            ...nextSkipped,
+          ].slice(0, 120);
+        } else if (numericScore >= 4) {
+          nextSkipped = nextSkipped.filter((s) => String(s.id) !== snap.id);
+        }
+      }
+
+      return {
+        ...current,
+        ratings: nextRatings,
+        skippedTitles: nextSkipped,
+      };
+    });
+  }, [update]);
+
   return {
     watchlist: library.watchlist,
     lists: library.lists || [],
     history: library.history,
     followedActors: library.followedActors || [],
+    skippedTitles: library.skippedTitles || [],
+    ratings: library.ratings || {},
     toggleWatchlist,
     toggleItemInList,
     createList,
@@ -639,5 +751,8 @@ export function useLibrary() {
     restoreToContinueWatching,
     startOver,
     clearHistory,
+    skipTitle,
+    unskipTitle,
+    rateTitle,
   };
 }

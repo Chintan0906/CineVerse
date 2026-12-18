@@ -1,6 +1,7 @@
 import { movies as fallbackMovies } from "../data/movies";
 import { getOttProviderBySlug } from "../data/ottProviders";
 import { getCuratedPlaylistBySlug } from "../data/curatedPlaylists";
+import { scoreAndRankCandidates } from "../utils/recommendationEngine";
 
 const isLocalhost =
   typeof window !== "undefined" &&
@@ -404,6 +405,8 @@ function normalizeTMDBMovie(item, isTvOverride = false) {
     genre: genres[0] || "Cinema",
     genres,
     duration,
+    originalLanguage: item.original_language || item.originalLanguage || "",
+    runtimeMinutes: Number(item.runtime) || (Array.isArray(item.episode_run_time) ? Number(item.episode_run_time[0]) : 0) || 0,
     description,
     overview: description,
     poster,
@@ -1016,12 +1019,22 @@ export async function getCuratedRecommendations() {
   return [];
 }
 
-export async function recordUserStreamingActivity(media) {
+export async function recordUserStreamingActivity(media, extra = {}) {
   try {
+    let profileId = "guest-default";
+    try {
+      const key = "cineverse.profile.id";
+      profileId = window.localStorage.getItem(key) || profileId;
+    } catch (_) {}
+
     await fetch(`${API_BASE_URL}/activity/record`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(media),
+      body: JSON.stringify({
+        ...(media || {}),
+        ...(extra || {}),
+        profileId,
+      }),
       credentials: "include",
     });
   } catch (_) {}
@@ -1933,4 +1946,297 @@ export async function getCuratedPlaylistItems(
   }
 
   return merged;
+}
+
+// ============================================================================
+// STRONGER PERSONALIZED RECOMMENDATION FETCHERS
+// ============================================================================
+
+async function fetchDiscoverPool(pathAndQuery, isTv = false) {
+  try {
+    const res = await fetchWithTimeout(`${TMDB_PROXY_URL}/${pathAndQuery.replace(/^\/+/, "")}`, {}, 9000);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.results || [])
+      .filter((item) => item?.id && item?.poster_path)
+      .map((item) => normalizeTMDBMovie(item, isTv || item.media_type === "tv"))
+      .filter(Boolean);
+  } catch (_) {
+    return [];
+  }
+}
+
+export async function getSimilarUsersRow(profile = {}) {
+  try {
+    let profileId = "guest-default";
+    try {
+      profileId = window.localStorage.getItem("cineverse.profile.id") || profileId;
+    } catch (_) {}
+
+    const res = await fetchWithTimeout(
+      `${API_BASE_URL}/recommendations/similar-users`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          profileId,
+          watchedIds: profile.watchedIds || [],
+          skippedIds: Array.from(profile.excludedIds || []),
+          limit: 16,
+        }),
+      },
+      9000
+    );
+    if (!res.ok) return { hasEnoughData: false, matchedUsers: 0, items: [] };
+    const json = await res.json();
+    return {
+      hasEnoughData: Boolean(json?.hasEnoughData),
+      matchedUsers: Number(json?.matchedUsers) || 0,
+      items: Array.isArray(json?.items) ? json.items : [],
+    };
+  } catch (_) {
+    return { hasEnoughData: false, matchedUsers: 0, items: [] };
+  }
+}
+
+export async function getWatchNextRow(profile = {}) {
+  const topLang = profile.preferredLanguages?.[0] || "en";
+  const topGenreId = profile.topGenreIds?.[0] || "";
+  const timeMood = profile.timeMood?.key || "evening";
+
+  // Time-of-day mood fallback genre IDs: morning (12,35,16), afternoon (28,878), evening (53,18,28), latenight (27,9648,53)
+  const moodGenreMap = {
+    morning: "12,35",
+    afternoon: "28,878",
+    evening: "53,18",
+    latenight: "27,9648",
+  };
+  const genreParam = topGenreId ? `${topGenreId}` : moodGenreMap[timeMood] || "28,878";
+  const langParam = topLang && topLang !== "en" ? `&with_original_language=${encodeURIComponent(topLang)}` : "";
+
+  const [collabRes, genreMovies, genreTv, moodMovies] = await Promise.all([
+    getSimilarUsersRow(profile),
+    fetchDiscoverPool(
+      `discover/movie?with_genres=${genreParam}&sort_by=popularity.desc&vote_average.gte=6.8&vote_count.gte=150${langParam}&page=1`,
+      false
+    ),
+    fetchDiscoverPool(
+      `discover/tv?with_genres=${genreParam}&sort_by=popularity.desc&vote_average.gte=7.0&vote_count.gte=60&page=1`,
+      true
+    ),
+    fetchDiscoverPool(
+      `discover/movie?with_genres=${moodGenreMap[timeMood] || "53"}&sort_by=vote_average.desc&vote_count.gte=400&page=1`,
+      false
+    ),
+  ]);
+
+  const combined = [...(collabRes.items || []), ...genreMovies, ...genreTv, ...moodMovies];
+  const ranked = scoreAndRankCandidates(combined, profile, {
+    excludeSeen: true,
+    excludeCompleted: true,
+    limit: 20,
+  });
+
+  return {
+    items: ranked,
+    matchedSimilarUsers: collabRes.hasEnoughData ? collabRes.matchedUsers : 0,
+  };
+}
+
+export async function getHiddenGemsRow(profile = {}) {
+  const genreParam = profile.topGenreIds?.[0] ? `&with_genres=${profile.topGenreIds[0]}` : "";
+  const [gemMovies, gemTv, broadGems] = await Promise.all([
+    fetchDiscoverPool(
+      `discover/movie?sort_by=vote_average.desc&vote_average.gte=7.4&vote_count.gte=120&vote_count.lte=1600${genreParam}&page=1`,
+      false
+    ),
+    fetchDiscoverPool(
+      `discover/tv?sort_by=vote_average.desc&vote_average.gte=7.6&vote_count.gte=50&vote_count.lte=900&page=1`,
+      true
+    ),
+    fetchDiscoverPool(
+      `discover/movie?sort_by=vote_average.desc&vote_average.gte=7.6&vote_count.gte=180&vote_count.lte=1500&page=2`,
+      false
+    ),
+  ]);
+
+  const ranked = scoreAndRankCandidates([...gemMovies, ...gemTv, ...broadGems], profile, {
+    excludeCompleted: true,
+    limit: 20,
+  });
+  return ranked;
+}
+
+export async function getShortMoviesUnder100(profile = {}) {
+  const genreParam = profile.topGenreIds?.[0] ? `&with_genres=${profile.topGenreIds[0]}` : "";
+  const [prefShorts, generalShorts, topRatedShorts] = await Promise.all([
+    genreParam
+      ? fetchDiscoverPool(
+          `discover/movie?with_runtime.lte=100&with_runtime.gte=65&sort_by=popularity.desc&vote_average.gte=6.4&vote_count.gte=120${genreParam}&page=1`,
+          false
+        )
+      : Promise.resolve([]),
+    fetchDiscoverPool(
+      `discover/movie?with_runtime.lte=100&with_runtime.gte=65&sort_by=popularity.desc&vote_average.gte=6.5&vote_count.gte=250&page=1`,
+      false
+    ),
+    fetchDiscoverPool(
+      `discover/movie?with_runtime.lte=98&with_runtime.gte=65&sort_by=vote_average.desc&vote_count.gte=300&page=1`,
+      false
+    ),
+  ]);
+
+  const pool = [...prefShorts, ...generalShorts, ...topRatedShorts].map((m) => ({
+    ...m,
+    duration: m.duration && m.duration !== "2h 10m" ? m.duration : "< 100m",
+  }));
+
+  return scoreAndRankCandidates(pool, profile, {
+    excludeCompleted: true,
+    limit: 20,
+  });
+}
+
+export async function getPopularInCountryRow(countryCode = "US", profile = {}) {
+  const code = String(countryCode || "US").toUpperCase();
+  const [localMovies, localTv, trendingPool] = await Promise.all([
+    fetchDiscoverPool(
+      `discover/movie?region=${encodeURIComponent(code)}&sort_by=popularity.desc&vote_count.gte=80&page=1`,
+      false
+    ),
+    fetchDiscoverPool(
+      `discover/tv?with_origin_country=${encodeURIComponent(code)}&sort_by=popularity.desc&vote_count.gte=20&page=1`,
+      true
+    ),
+    fetchDiscoverPool(`trending/all/day?page=1`, false),
+  ]);
+
+  return scoreAndRankCandidates([...localMovies, ...localTv, ...trendingPool], profile, {
+    excludeCompleted: false,
+    limit: 20,
+  });
+}
+
+export async function getNewReleasesRow(profile = {}) {
+  const today = new Date().toISOString().slice(0, 10);
+  const fromDate = new Date(Date.now() - 120 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+  const [newMovies, newTv] = await Promise.all([
+    fetchDiscoverPool(
+      `discover/movie?primary_release_date.gte=${fromDate}&primary_release_date.lte=${today}&sort_by=popularity.desc&vote_count.gte=35&page=1`,
+      false
+    ),
+    fetchDiscoverPool(
+      `discover/tv?first_air_date.gte=${fromDate}&first_air_date.lte=${today}&sort_by=popularity.desc&vote_count.gte=20&page=1`,
+      true
+    ),
+  ]);
+
+  return scoreAndRankCandidates([...newMovies, ...newTv], profile, {
+    excludeCompleted: true,
+    limit: 20,
+  });
+}
+
+export async function getSimilarToWatchlistRow(watchlist = [], profile = {}) {
+  const anchors = (Array.isArray(watchlist) ? watchlist : [])
+    .filter((item) => /^\d+$/.test(String(item?.tmdbId || item?.id || "")))
+    .slice(0, 3);
+
+  if (anchors.length === 0) return { items: [], anchorTitles: [] };
+
+  const batches = await Promise.all(
+    anchors.map((a) =>
+      getMovieRecommendations(
+        a.tmdbId || a.id,
+        a.mediaType || (a.isTV ? "tv" : "movie")
+      ).catch(() => [])
+    )
+  );
+
+  const pool = batches.flat();
+  const ranked = scoreAndRankCandidates(pool, profile, {
+    excludeWatchlist: true,
+    excludeCompleted: true,
+    limit: 20,
+  });
+
+  return {
+    items: ranked,
+    anchorTitles: anchors.map((a) => a.title || a.name).filter(Boolean),
+  };
+}
+
+export async function getRecommendedActorRow({
+  followedActors = [],
+  history = [],
+  watchlist = [],
+  profile = {},
+} = {}) {
+  try {
+    let targetActor = null;
+    if (Array.isArray(followedActors) && followedActors.length > 0 && /^\d+$/.test(String(followedActors[0]?.id))) {
+      targetActor = followedActors[0];
+    }
+
+    // Otherwise infer standout actor from user's favorite / highest completion watched title or watchlist
+    if (!targetActor) {
+      const candidates = [
+        ...(Array.isArray(history) ? history : []),
+        ...(Array.isArray(watchlist) ? watchlist : []),
+      ];
+      const bestMedia = candidates.find((m) => /^\d+$/.test(String(m?.tmdbId || m?.id || "")));
+      if (bestMedia) {
+        const mediaId = bestMedia.tmdbId || bestMedia.id;
+        const isTv = Boolean(bestMedia.mediaType === "tv" || bestMedia.isTV);
+        const endpoint = isTv ? `tv/${mediaId}/aggregate_credits` : `movie/${mediaId}/credits`;
+        try {
+          const credRes = await fetchWithTimeout(`${TMDB_PROXY_URL}/${endpoint}`, {}, 9000);
+          if (credRes.ok) {
+            const credJson = await credRes.json();
+            const topCast = (credJson.cast || []).find((c) => c?.id && c?.name && c?.profile_path);
+            if (topCast) {
+              targetActor = {
+                id: String(topCast.id),
+                name: topCast.name,
+                profile: `${TMDB_IMAGE_BASE}/w185${topCast.profile_path}`,
+              };
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    // Graceful fallback actor if brand-new user with empty history & watchlist
+    if (!targetActor) {
+      targetActor = { id: "500", name: "Tom Cruise" };
+    }
+
+    const creditRes = await fetchWithTimeout(
+      `${TMDB_PROXY_URL}/person/${encodeURIComponent(targetActor.id)}/combined_credits`,
+      {},
+      9000
+    );
+    if (!creditRes.ok) return { actor: null, items: [] };
+    const creditJson = await creditRes.json();
+    const rawCredits = (creditJson.cast || [])
+      .filter((c) => c?.id && c?.poster_path && (c.media_type === "movie" || c.media_type === "tv"))
+      .sort((a, b) => (Number(b.popularity) || 0) - (Number(a.popularity) || 0))
+      .slice(0, 32)
+      .map((c) => normalizeTMDBMovie(c, c.media_type === "tv"))
+      .filter(Boolean);
+
+    const ranked = scoreAndRankCandidates(rawCredits, profile, {
+      excludeCompleted: true,
+      limit: 20,
+    });
+
+    return {
+      actor: targetActor,
+      items: ranked,
+    };
+  } catch (_) {
+    return { actor: null, items: [] };
+  }
 }

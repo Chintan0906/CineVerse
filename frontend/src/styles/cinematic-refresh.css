@@ -9325,3 +9325,37 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* Recommendation Card Skip & Details Rating Controls */
+.card-skip-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(8, 12, 16, 0.86);
+  color: rgba(244, 251, 249, 0.86);
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 160ms ease, background 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.card-skip-button:hover {
+  transform: scale(1.08);
+  background: rgba(220, 38, 38, 0.88);
+  border-color: rgba(252, 165, 165, 0.72);
+  color: #ffffff;
+}
+
+.details-btn-icon-only.rated-up {
+  border-color: rgba(117, 227, 205, 0.72) !important;
+  background: rgba(117, 227, 205, 0.16) !important;
+  color: #75e3cd !important;
+}
+
+.details-btn-icon-only.rated-down {
+  border-color: rgba(248, 113, 113, 0.72) !important;
+  background: rgba(220, 38, 38, 0.18) !important;
+  color: #fca5a5 !important;
+}

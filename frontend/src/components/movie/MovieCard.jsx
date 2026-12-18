@@ -8,6 +8,7 @@ import {
   Film,
   X,
   RotateCcw,
+  EyeOff,
 } from "lucide-react";
 import { useToast } from "../../context/ToastContext";
 import { prefetchMediaDetails } from "../../services/movieService";
@@ -34,6 +35,7 @@ function MovieCard({
   onRemoveFromContinueWatching,
   onRemoveFromList,
   onStartOver,
+  onSkip,
 }) {
   const [imageError, setImageError] = useState(false);
   const prefetchTimerRef = useRef(null);
@@ -305,6 +307,21 @@ function MovieCard({
                     title="Start over"
                   >
                     <RotateCcw size={15} aria-hidden="true" />
+                  </button>
+                )}
+
+                {onSkip && (
+                  <button
+                    type="button"
+                    className="card-skip-button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onSkip(movie);
+                    }}
+                    aria-label={`Not interested in ${movie.title}`}
+                    title="Skip — Not interested"
+                  >
+                    <EyeOff size={14} aria-hidden="true" />
                   </button>
                 )}
               </div>

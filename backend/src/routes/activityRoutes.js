@@ -3,25 +3,35 @@ const router = express.Router();
 const { recordActivity } = require("../../services/recommendationService");
 const { getUserForSession } = require("../../services/authService");
 
-// Middleware to get user from session cookie
-function authenticateUser(req, res, next) {
-  const token = req.headers.cookie?.split("; ").find(row => row.startsWith("cineverse_session="))?.split("=")[1];
-  const user = getUserForSession(token);
-  if (!user) {
-    return res.status(401).json({ success: false, message: "Unauthorized" });
+function resolveActorId(req) {
+  const token =
+    req.cookies?.cineverse_session ||
+    req.headers.cookie
+      ?.split(";")
+      .map((s) => s.trim())
+      .find((row) => row.startsWith("cineverse_session="))
+      ?.split("=")[1];
+  const user = token ? getUserForSession(token) : null;
+  if (user?.id) return String(user.id);
+  const anonId = String(req.body?.profileId || "").trim();
+  if (anonId && /^[a-zA-Z0-9_-]{4,64}$/.test(anonId)) {
+    return `anon:${anonId}`;
   }
-  req.user = user;
-  next();
+  return "";
 }
 
 // POST /api/activity/record
-router.post("/record", authenticateUser, async (req, res) => {
+router.post("/record", async (req, res) => {
   try {
-    await recordActivity(req.user.id, req.body);
-    res.json({ success: true });
+    const actorId = resolveActorId(req);
+    if (!actorId) {
+      return res.status(400).json({ success: false, message: "Missing session or profileId." });
+    }
+    await recordActivity(actorId, req.body || {});
+    return res.json({ success: true });
   } catch (error) {
     console.error("Record activity error:", error.message);
-    res.status(500).json({ success: false, message: "Unable to record activity." });
+    return res.status(500).json({ success: false, message: "Unable to record activity." });
   }
 });
 

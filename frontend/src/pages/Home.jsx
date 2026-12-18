@@ -37,7 +37,25 @@ import { OTT_PROVIDERS, getOttLogoUrl } from "../data/ottProviders";
 import { SPORTS_HUBS } from "../data/sportsHubs";
 import { CURATED_PLAYLISTS } from "../data/curatedPlaylists";
 import { getLatestF1Session, getF1SessionWeather } from "../services/f1Service";
-import { searchMovies, getMovieById, getTVShowById, getTVSeasonEpisodes, getMoviesByGenre, getMovieRecommendations, getCuratedRecommendations, recordUserStreamingActivity, matchesGenreLabel } from "../services/movieService";
+import {
+  searchMovies,
+  getMovieById,
+  getTVShowById,
+  getTVSeasonEpisodes,
+  getMoviesByGenre,
+  getMovieRecommendations,
+  getCuratedRecommendations,
+  recordUserStreamingActivity,
+  matchesGenreLabel,
+  getWatchNextRow,
+  getHiddenGemsRow,
+  getShortMoviesUnder100,
+  getPopularInCountryRow,
+  getNewReleasesRow,
+  getSimilarToWatchlistRow,
+  getRecommendedActorRow,
+} from "../services/movieService";
+import { buildUserTasteProfile, detectUserCountry } from "../utils/recommendationEngine";
 import "../components/hero/HeroSlideshow.css";
 
 function Home() {
@@ -50,6 +68,9 @@ function Home() {
     watchlist,
     lists,
     history,
+    followedActors,
+    skippedTitles,
+    ratings,
     toggleWatchlist: updateWatchlist,
     toggleItemInList,
     createList,
@@ -61,6 +82,8 @@ function Home() {
     restoreToContinueWatching,
     startOver,
     clearHistory,
+    skipTitle,
+    unskipTitle,
   } = useLibrary();
 
   const [curatedRecommendations, setCuratedRecommendations] = useState([]);
@@ -376,20 +399,140 @@ function getCleanMovieSynopsis(movie, genres = []) {
   // Active featured movie on the billboard
   const featuredMovie = featuredList[heroIndex] || featuredList[0] || movies[0] || null;
 
+  const tasteProfile = useMemo(
+    () =>
+      buildUserTasteProfile({
+        history,
+        watchlist,
+        lists,
+        skippedTitles,
+        ratings,
+        followedActors,
+      }),
+    [history, watchlist, lists, skippedTitles, ratings, followedActors]
+  );
+
+  const userCountry = useMemo(() => detectUserCountry(), []);
+
   // Reference title for "Because You Watched":
-  // Most recently watched movie/series in history, or fallback to watchlist, or top movie
+  // Highest-affinity non-skipped/non-abandoned movie or series in history, or watchlist/top fallback
   const lastWatched = useMemo(() => {
-    if (history && history.length > 0) return history[0];
+    if (tasteProfile.becauseAnchor) return tasteProfile.becauseAnchor;
     if (watchlist && watchlist.length > 0) return watchlist[0];
     if (movies && movies.length > 0) return movies[0];
     return null;
-  }, [history, watchlist, movies]);
+  }, [tasteProfile.becauseAnchor, watchlist, movies]);
 
   const referenceId = lastWatched?.tmdbId || lastWatched?.id;
   const referenceTitle = lastWatched?.title || lastWatched?.name || "";
   const referenceType = lastWatched?.mediaType || (lastWatched?.isTV ? "tv" : "movie");
 
   const [becauseYouWatchedList, setBecauseYouWatchedList] = useState([]);
+  const [strongRecs, setStrongRecs] = useState({
+    watchNext: [],
+    matchedSimilarUsers: 0,
+    hiddenGems: [],
+    shortMovies: [],
+    popularCountry: [],
+    newReleases: [],
+    similarWatchlist: [],
+    watchlistAnchors: [],
+    actorRow: { actor: null, items: [] },
+  });
+
+  const recFetchKey = [
+    tasteProfile.topGenres.slice(0, 2).join(","),
+    tasteProfile.preferredLanguages.slice(0, 2).join(","),
+    tasteProfile.watchedIds.slice(0, 5).join(","),
+    watchlist.slice(0, 3).map((w) => w.tmdbId || w.id).join(","),
+    followedActors?.[0]?.id || "",
+    userCountry.code,
+    tasteProfile.timeMood?.key || "evening",
+  ].join("|");
+
+  useEffect(() => {
+    let active = true;
+    const patchStrongRecs = (patch) => {
+      if (!active) return;
+      setStrongRecs((prev) => ({ ...prev, ...patch }));
+    };
+
+    getWatchNextRow(tasteProfile)
+      .then((res) =>
+        patchStrongRecs({
+          watchNext: Array.isArray(res?.items) ? res.items : [],
+          matchedSimilarUsers: Number(res?.matchedSimilarUsers) || 0,
+        })
+      )
+      .catch(() => {});
+
+    getHiddenGemsRow(tasteProfile)
+      .then((items) => patchStrongRecs({ hiddenGems: Array.isArray(items) ? items : [] }))
+      .catch(() => {});
+
+    getShortMoviesUnder100(tasteProfile)
+      .then((items) => patchStrongRecs({ shortMovies: Array.isArray(items) ? items : [] }))
+      .catch(() => {});
+
+    getPopularInCountryRow(userCountry.code, tasteProfile)
+      .then((items) => patchStrongRecs({ popularCountry: Array.isArray(items) ? items : [] }))
+      .catch(() => {});
+
+    getNewReleasesRow(tasteProfile)
+      .then((items) => patchStrongRecs({ newReleases: Array.isArray(items) ? items : [] }))
+      .catch(() => {});
+
+    getSimilarToWatchlistRow(watchlist, tasteProfile)
+      .then((res) =>
+        patchStrongRecs({
+          similarWatchlist: Array.isArray(res?.items) ? res.items : [],
+          watchlistAnchors: Array.isArray(res?.anchorTitles) ? res.anchorTitles : [],
+        })
+      )
+      .catch(() => {});
+
+    getRecommendedActorRow({
+      followedActors,
+      history,
+      watchlist,
+      profile: tasteProfile,
+    })
+      .then((actorData) =>
+        patchStrongRecs({
+          actorRow: actorData || { actor: null, items: [] },
+        })
+      )
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [recFetchKey]);
+
+  const filterSkipped = useCallback(
+    (list) =>
+      (Array.isArray(list) ? list : [])
+        .map(normalize)
+        .filter((m) => m && !tasteProfile.excludedIds.has(String(m.tmdbId || m.id || ""))),
+    [tasteProfile.excludedIds]
+  );
+
+  const visibleWatchNext = useMemo(() => filterSkipped(strongRecs.watchNext), [strongRecs.watchNext, filterSkipped]);
+  const visibleHiddenGems = useMemo(() => filterSkipped(strongRecs.hiddenGems), [strongRecs.hiddenGems, filterSkipped]);
+  const visibleShortMovies = useMemo(() => filterSkipped(strongRecs.shortMovies), [strongRecs.shortMovies, filterSkipped]);
+  const visiblePopularCountry = useMemo(() => filterSkipped(strongRecs.popularCountry), [strongRecs.popularCountry, filterSkipped]);
+  const visibleNewReleases = useMemo(() => filterSkipped(strongRecs.newReleases), [strongRecs.newReleases, filterSkipped]);
+  const visibleSimilarWatchlist = useMemo(
+    () =>
+      filterSkipped(strongRecs.similarWatchlist).filter(
+        (m) => !tasteProfile.watchlistIds.has(String(m.tmdbId || m.id || ""))
+      ),
+    [strongRecs.similarWatchlist, filterSkipped, tasteProfile.watchlistIds]
+  );
+  const visibleActorItems = useMemo(
+    () => filterSkipped(strongRecs.actorRow?.items || []),
+    [strongRecs.actorRow?.items, filterSkipped]
+  );
 
   useEffect(() => {
     if (!referenceId) return;
@@ -487,32 +630,38 @@ function getCleanMovieSynopsis(movie, genres = []) {
     }
 
     if (referenceTitle && becauseYouWatchedList.length > 0) {
-      const becauseCategory = {
-        id: "because-you-watched",
-        title: `Because You Watched ${referenceTitle}`,
-        subtitle: `Recommended movies & series inspired by your interest in ${referenceTitle}`,
-        movies: becauseYouWatchedList.map(normalize).filter(Boolean),
-      };
+      const filteredBecause = becauseYouWatchedList
+        .map(normalize)
+        .filter((m) => m && !tasteProfile.excludedIds.has(String(m.tmdbId || m.id || "")));
+      if (filteredBecause.length > 0) {
+        const becauseCategory = {
+          id: "because-you-watched",
+          title: `Because You Watched ${referenceTitle}`,
+          subtitle: `Recommended movies & series inspired by your interest in ${referenceTitle}`,
+          isRecommendationRow: true,
+          movies: filteredBecause,
+        };
 
-      // Place just before "popular on cinesphere" (popular-cineverse)
-      const popIdx = list.findIndex(
-        (cat) =>
-          cat.id === "popular-cineverse" ||
-          cat.id?.includes("popular") ||
-          cat.title?.toLowerCase().includes("popular")
-      );
+        // Place just before "popular on cinesphere" (popular-cineverse)
+        const popIdx = list.findIndex(
+          (cat) =>
+            cat.id === "popular-cineverse" ||
+            cat.id?.includes("popular") ||
+            cat.title?.toLowerCase().includes("popular")
+        );
 
-      if (popIdx !== -1) {
-        const copy = [...list];
-        copy.splice(popIdx, 0, becauseCategory);
-        return copy;
-      } else {
-        return [...list.slice(0, 3), becauseCategory, ...list.slice(3)];
+        if (popIdx !== -1) {
+          const copy = [...list];
+          copy.splice(popIdx, 0, becauseCategory);
+          return copy;
+        } else {
+          return [...list.slice(0, 3), becauseCategory, ...list.slice(3)];
+        }
       }
     }
 
     return list;
-  }, [apiCategories, movies, referenceTitle, becauseYouWatchedList]);
+  }, [apiCategories, movies, referenceTitle, becauseYouWatchedList, tasteProfile.excludedIds]);
 
   // Consistent, clean genre filter chips across CineVerse
   const genres = useMemo(
@@ -787,9 +936,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
       mediaType: isTv ? "tv" : "movie",
     };
     recordPlay(playMedia, { season: initialSeason, episode: initialEpisode });
-    if (user) {
-      recordUserStreamingActivity(playMedia);
-    }
+    recordUserStreamingActivity(playMedia, { completionPercent: Number(movie.progressPercent) || 5 });
     setPlayerMovie(playMedia);
     try {
       sessionStorage.setItem("cineverse_current_stream", JSON.stringify(playMedia));
@@ -846,9 +993,29 @@ function getCleanMovieSynopsis(movie, genres = []) {
   function handleRemoveFromContinueWatching(movie) {
     if (!movie) return;
     removeFromContinueWatching(movie);
+    if ((Number(movie.progressPercent) || 0) < 15) {
+      skipTitle(movie);
+      recordUserStreamingActivity(movie, { skipped: true });
+    }
     showToast(`Removed "${movie.title}" from Continue Watching`, {
       type: "info",
-      onUndo: () => restoreToContinueWatching(movie),
+      onUndo: () => {
+        restoreToContinueWatching(movie);
+        unskipTitle(movie);
+      },
+    });
+  }
+
+  function handleSkipRecommendation(movie) {
+    if (!movie) return;
+    skipTitle(movie);
+    recordUserStreamingActivity(movie, { skipped: true });
+    showToast(`Skipped "${movie.title}" — hidden from recommendations`, {
+      type: "info",
+      onUndo: () => {
+        unskipTitle(movie);
+        recordUserStreamingActivity(movie, { skipped: false });
+      },
     });
   }
 
@@ -944,6 +1111,10 @@ function getCleanMovieSynopsis(movie, genres = []) {
 
   const handlePlayerProgress = useCallback((media, currentTime, duration, episode) => {
     saveProgress(media, currentTime, duration, episode);
+    const pct = duration > 0 ? Math.min(100, Math.round((Number(currentTime) / Number(duration)) * 100)) : 0;
+    if (pct >= 15) {
+      recordUserStreamingActivity(media, { completionPercent: pct });
+    }
   }, [saveProgress]);
 
   function showHistory() {
@@ -1526,17 +1697,147 @@ function getCleanMovieSynopsis(movie, genres = []) {
                 />
               )}
 
+              {/* Watch Next — Multi-signal personalized engine */}
+              {visibleWatchNext.length > 0 && (
+                <MovieRow
+                  id="watch-next"
+                  title="Watch Next"
+                  subtitle={[
+                    tasteProfile.timeMood?.label,
+                    tasteProfile.topGenres.length > 0 ? tasteProfile.topGenres.slice(0, 2).join(" & ") : null,
+                    tasteProfile.preferredLanguages[0] ? tasteProfile.preferredLanguages[0].toUpperCase() : null,
+                    strongRecs.matchedSimilarUsers > 0
+                      ? `matched with ${strongRecs.matchedSimilarUsers} similar ${strongRecs.matchedSimilarUsers === 1 ? "viewer" : "viewers"}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  movies={visibleWatchNext}
+                  onSelect={handleSelectMovie}
+                  onPlay={handlePlay}
+                  watchlist={watchlist}
+                  onToggleWatchlist={toggleWatchlist}
+                  onSkip={handleSkipRecommendation}
+                  showCount={true}
+                />
+              )}
+
+              {/* Similar to Your Watchlist */}
+              {visibleSimilarWatchlist.length > 0 && (
+                <MovieRow
+                  id="similar-to-watchlist"
+                  title="Similar to Your Watchlist"
+                  subtitle={
+                    strongRecs.watchlistAnchors.length > 0
+                      ? `Because you saved ${strongRecs.watchlistAnchors.slice(0, 2).join(" & ")}`
+                      : "Matched to your saved watchlist folders"
+                  }
+                  movies={visibleSimilarWatchlist}
+                  onSelect={handleSelectMovie}
+                  onPlay={handlePlay}
+                  watchlist={watchlist}
+                  onToggleWatchlist={toggleWatchlist}
+                  onSkip={handleSkipRecommendation}
+                  showCount={true}
+                />
+              )}
+
+              {/* Hidden Gems */}
+              {visibleHiddenGems.length > 0 && (
+                <MovieRow
+                  id="hidden-gems"
+                  title="Hidden Gems"
+                  subtitle="Acclaimed under-the-radar picks tailored to your taste"
+                  movies={visibleHiddenGems}
+                  onSelect={handleSelectMovie}
+                  onPlay={handlePlay}
+                  watchlist={watchlist}
+                  onToggleWatchlist={toggleWatchlist}
+                  onSkip={handleSkipRecommendation}
+                  showCount={true}
+                />
+              )}
+
+              {/* Short Movies Under 100 Minutes */}
+              {visibleShortMovies.length > 0 && (
+                <MovieRow
+                  id="short-movies"
+                  title="Short Movies Under 100 Minutes"
+                  subtitle="Tight, punchy films you can finish tonight"
+                  movies={visibleShortMovies}
+                  onSelect={handleSelectMovie}
+                  onPlay={handlePlay}
+                  watchlist={watchlist}
+                  onToggleWatchlist={toggleWatchlist}
+                  onSkip={handleSkipRecommendation}
+                  showCount={true}
+                />
+              )}
+
+              {/* Popular in Your Country */}
+              {visiblePopularCountry.length > 0 && (
+                <MovieRow
+                  id="popular-country"
+                  title={`Popular in ${userCountry.name}`}
+                  subtitle={`Trending movies & series in ${userCountry.code} right now`}
+                  movies={visiblePopularCountry}
+                  onSelect={handleSelectMovie}
+                  onPlay={handlePlay}
+                  watchlist={watchlist}
+                  onToggleWatchlist={toggleWatchlist}
+                  onSkip={handleSkipRecommendation}
+                  showCount={true}
+                />
+              )}
+
+              {/* New Releases */}
+              {visibleNewReleases.length > 0 && (
+                <MovieRow
+                  id="new-releases"
+                  title="New Releases"
+                  subtitle="Fresh theatrical & series premieres ranked for your taste"
+                  movies={visibleNewReleases}
+                  onSelect={handleSelectMovie}
+                  onPlay={handlePlay}
+                  watchlist={watchlist}
+                  onToggleWatchlist={toggleWatchlist}
+                  onSkip={handleSkipRecommendation}
+                  showCount={true}
+                />
+              )}
+
+              {/* You May Also Like This Actor */}
+              {visibleActorItems.length > 0 && (
+                <MovieRow
+                  id="recommended-actors"
+                  title={
+                    strongRecs.actorRow?.actor?.name
+                      ? `You May Also Like ${strongRecs.actorRow.actor.name}`
+                      : "You May Also Like This Actor"
+                  }
+                  subtitle="Standout performances based on actors you follow or watch"
+                  movies={visibleActorItems}
+                  onSelect={handleSelectMovie}
+                  onPlay={handlePlay}
+                  watchlist={watchlist}
+                  onToggleWatchlist={toggleWatchlist}
+                  onSkip={handleSkipRecommendation}
+                  showCount={true}
+                />
+              )}
+
               {/* Curated Recommendations for logged-in users */}
               {user && curatedRecommendations.length > 0 && (
                 <MovieRow
                   id="curated-recommendations"
                   title={`Curated for ${user.name}`}
                   subtitle="Top picks based on your recent streaming activity"
-                  movies={curatedRecommendations}
+                  movies={filterSkipped(curatedRecommendations)}
                   onSelect={handleSelectMovie}
                   onPlay={handlePlay}
                   watchlist={watchlist}
                   onToggleWatchlist={toggleWatchlist}
+                  onSkip={handleSkipRecommendation}
                   showCount={true}
                 />
               )}
@@ -1555,6 +1856,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
                   onPlay={handlePlay}
                   watchlist={watchlist}
                   onToggleWatchlist={toggleWatchlist}
+                  onSkip={category.isRecommendationRow ? handleSkipRecommendation : undefined}
                   showCount={true}
                 />
               ))}

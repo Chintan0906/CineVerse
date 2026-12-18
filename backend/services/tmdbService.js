@@ -265,6 +265,8 @@ function normalizeMovie(movie, extraProps = {}) {
     genre: genres[0] || "Cinema",
     genres,
     duration,
+    originalLanguage: movie.original_language || "",
+    runtimeMinutes: Number(movie.runtime) || 0,
     description,
     overview: description,
     poster,

@@ -24,7 +24,7 @@ function setSessionCookie(res, token) {
     httpOnly: true,
     secure: production,
     sameSite: "lax",
-    path: "/api/auth",
+    path: "/",
     maxAge: SESSION_TTL_MS,
   });
 }
@@ -34,7 +34,7 @@ function clearSessionCookie(res) {
     httpOnly: true,
     secure: production,
     sameSite: "lax",
-    path: "/api/auth",
+    path: "/",
   });
 }
 

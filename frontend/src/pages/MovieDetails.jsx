@@ -21,6 +21,8 @@ import {
   Bookmark,
   RotateCcw,
   Lightbulb,
+  ThumbsUp,
+  ThumbsDown,
 } from "lucide-react";
 
 import {
@@ -35,6 +37,7 @@ import {
   getFallbackSimilar,
   KNOWN_FINANCIALS,
   DEFAULT_AVATAR,
+  recordUserStreamingActivity,
 } from "../services/movieService";
 import { extractAuraRgb } from "../utils/auraColor";
 import { movies as fallbackMovies } from "../data/movies";
@@ -117,14 +120,18 @@ function MovieDetails() {
     watchlist,
     lists,
     history,
+    ratings,
     toggleWatchlist: updateWatchlist,
     getListsForItem,
+    rateTitle,
     recordPlay,
     saveProgress,
     removeFromContinueWatching,
     restoreToContinueWatching,
     startOver,
   } = useLibrary();
+
+  const currentUserRating = Number(ratings?.[String(id)]?.score || 0);
 
   const itemListIds = getListsForItem(id);
   const itemListLabel =
@@ -862,6 +869,10 @@ function MovieDetails() {
   };
   const handlePlayerProgress = useCallback((media, currentTime, duration, episode) => {
     saveProgress(media, currentTime, duration, episode);
+    const pct = duration > 0 ? Math.min(100, Math.round((Number(currentTime) / Number(duration)) * 100)) : 0;
+    if (pct >= 15) {
+      recordUserStreamingActivity(media, { completionPercent: pct });
+    }
   }, [saveProgress]);
 
   const isSaved = movie
@@ -1363,6 +1374,38 @@ function MovieDetails() {
                 >
                   {isSaved ? <Check size={16} strokeWidth={2.4} /> : <Bookmark size={16} />}
                   <span>{itemListLabel}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`btn-secondary details-btn-icon-only ${currentUserRating >= 4 ? "rated-up" : ""}`}
+                  onClick={() => {
+                    const nextScore = currentUserRating >= 4 ? 0 : 5;
+                    rateTitle(movie, nextScore);
+                    recordUserStreamingActivity(movie, { userRating: nextScore, skipped: false });
+                    showToast(nextScore >= 4 ? `Liked "${movie.title}" — tuning recommendations` : `Removed rating for "${movie.title}"`, { type: nextScore >= 4 ? "success" : "info" });
+                  }}
+                  aria-label="Like this title for recommendations"
+                  aria-pressed={currentUserRating >= 4}
+                  title={currentUserRating >= 4 ? "Liked" : "More like this (Like)"}
+                >
+                  <ThumbsUp size={16} />
+                </button>
+
+                <button
+                  type="button"
+                  className={`btn-secondary details-btn-icon-only ${currentUserRating > 0 && currentUserRating <= 2 ? "rated-down" : ""}`}
+                  onClick={() => {
+                    const nextScore = currentUserRating > 0 && currentUserRating <= 2 ? 0 : 1;
+                    rateTitle(movie, nextScore);
+                    recordUserStreamingActivity(movie, { userRating: nextScore, skipped: nextScore === 1 });
+                    showToast(nextScore === 1 ? `Skipped "${movie.title}" from recommendations` : `Restored "${movie.title}" to recommendations`, { type: "info" });
+                  }}
+                  aria-label="Skip title in recommendations"
+                  aria-pressed={currentUserRating > 0 && currentUserRating <= 2}
+                  title="Not interested / Skip"
+                >
+                  <ThumbsDown size={16} />
                 </button>
 
                 {trailerKey && (
