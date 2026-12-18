@@ -441,13 +441,15 @@ const STREAM_SERVERS = [
   },
   {
     id: "hdmovies",
-    name: "Server 26",
-    quality: "1080p Direct Play",
+    name: "Server 27",
+    quality: "1080p Direct Ad-Free",
     speed: "HDMovies Mirror",
-    badge: "Direct Feed",
+    badge: "Ad-Free",
     getUrl: (tmdbId, isTv, season, episode, currentTime, media) => {
       const imdbId = media?.imdbId || media?.imdb_id || tmdbId;
-      return `https://geffe448mik.com/play/${imdbId}`;
+      return isTv
+        ? `https://geffe448mik.com/play/${imdbId}&s=${season || 1}&e=${episode || 1}`
+        : `https://geffe448mik.com/play/${imdbId}`;
     },
   },
   {
@@ -738,6 +740,55 @@ const STREAM_SERVERS = [
       return isTv
         ? `https://embed.lemovie.site/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
         : `https://embed.lemovie.site/embed/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "insertunit",
+    name: "Server 51",
+    quality: "1080p Russian Ad-Free",
+    speed: "InsertUnit IMDb Node",
+    badge: "Ad-Free",
+    getUrl: (tmdbId, isTv, season, episode, currentTime, media) => {
+      const imdbId = media?.imdbId || media?.imdb_id || tmdbId;
+      return isTv
+        ? `https://api.insertunit.ws/embed/imdb/${imdbId}?season=${season || 1}&episode=${episode || 1}`
+        : `https://api.insertunit.ws/embed/imdb/${imdbId}`;
+    },
+  },
+  {
+    id: "frembed_click",
+    name: "Server 52",
+    quality: "1080p French Ad-Free",
+    speed: "Frembed Click Mirror",
+    badge: "Ad-Free",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://frembed.click/api/serie.php?id=${tmdbId}&sa=${season || 1}&epi=${episode || 1}`
+        : `https://frembed.click/api/film.php?id=${tmdbId}`;
+    },
+  },
+  {
+    id: "vidlux",
+    name: "Server 53",
+    quality: "1080p / 4K Ad-Free",
+    speed: "VidLux Stream",
+    badge: "Ad-Free",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vidlux.online/embed/tv/${tmdbId}/${season || 1}/${episode || 1}?color=e11d48&autoplay=true`
+        : `https://vidlux.online/embed/movie/${tmdbId}?color=e11d48&autoplay=true`;
+    },
+  },
+  {
+    id: "streammafia",
+    name: "Server 54",
+    quality: "1080p Zero-Ad Stream",
+    speed: "StreamMafia Node",
+    badge: "Ad-Free",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://nhdapi.com/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://nhdapi.com/movie/${tmdbId}`;
     },
   },
 ];
