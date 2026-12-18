@@ -451,15 +451,29 @@ const STREAM_SERVERS = [
     },
   },
   {
-    id: "vidking",
+    id: "bingeapi",
     name: "Server 28",
-    quality: "1080p Ultra HD",
-    speed: "VidKing Player",
-    badge: "HD Stream",
-    getUrl: (tmdbId, isTv, season, episode) => {
-      return isTv
-        ? `https://www.vidking.net/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
-        : `https://www.vidking.net/embed/movie/${tmdbId}`;
+    quality: "1080p / 4K Ad-Free",
+    speed: "BingeAPI Multi-CDN",
+    badge: "4K Stream",
+    getUrl: (tmdbId, isTv, season, episode, currentTime) => {
+      const params = new URLSearchParams({
+        theme: "dark",
+        color: "75e3cd",
+        title: "0",
+        right_click: "0",
+        autoplay: "1",
+        autonext: "1",
+      });
+      if (!currentTime || Number(currentTime) < 15) {
+        params.set("resume", "0");
+      }
+      if (isTv) {
+        const safeSeason = Math.max(1, Number(season) || 1);
+        const safeEpisode = Math.max(1, Number(episode) || 1);
+        return `https://bingeapi.st/embed/tv/${tmdbId}/${safeSeason}/${safeEpisode}?${params.toString()}`;
+      }
+      return `https://bingeapi.st/embed/movie/${tmdbId}?${params.toString()}`;
     },
   },
   {
@@ -1277,6 +1291,7 @@ function CineStreamPlayer({
   // Listen for playback events (Real-time telemetry and video playback seconds)
   useEffect(() => {
     let lastSavedAt = 0;
+    let bingeDuration = 0;
     const handleMessage = (event) => {
       if (event.source !== iframeRef.current?.contentWindow) {
         return;
@@ -1433,6 +1448,45 @@ function CineStreamPlayer({
             if (onEpisodeChange) onEpisodeChange(nextEp);
           }
         } else if (type === "vidrift:ended") {
+          setSubPlaying(false);
+          if (autoNextEnabledRef.current && nextUpTargetRef.current) {
+            setAutoNextCountdown(8);
+          }
+        }
+      }
+
+      // 5. BingeAPI (bingeapi.st) postMessage API
+      if (
+        event.origin === "https://bingeapi.st" ||
+        event.data?.source === "bingeapi_player"
+      ) {
+        const eventData = event.data;
+        if (!eventData || typeof eventData !== "object") return;
+        const ev = eventData.event;
+        const info = eventData.info;
+
+        if (ev === "duration" && typeof info === "number" && info > 0) {
+          bingeDuration = info;
+        } else if (ev === "time" && typeof info === "number") {
+          setCurrentPlayTime(info);
+          setSubPlaying(true);
+          if (Date.now() - lastSavedAt >= 15000) {
+            const currentMedia = mediaRef.current;
+            onProgressRef.current?.(
+              currentMedia,
+              info,
+              bingeDuration || 0,
+              { season: currSeason, episode: currEpisode }
+            );
+            lastSavedAt = Date.now();
+          }
+        } else if (ev === "seek" && typeof info === "number") {
+          setCurrentPlayTime(info);
+        } else if (ev === "play") {
+          setSubPlaying(true);
+        } else if (ev === "pause") {
+          setSubPlaying(false);
+        } else if (ev === "ended") {
           setSubPlaying(false);
           if (autoNextEnabledRef.current && nextUpTargetRef.current) {
             setAutoNextCountdown(8);
