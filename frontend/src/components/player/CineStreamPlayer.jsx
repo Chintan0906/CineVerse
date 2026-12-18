@@ -95,14 +95,26 @@ function formatSeconds(sec) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-// High-performance streaming servers (Numbered Server 1 through 13)
+// High-performance streaming servers
 const STREAM_SERVERS = [
   {
-    id: "movies111",
+    id: "vidqueen",
     name: "Server 1",
+    quality: "1080p / 4K Pro",
+    speed: "VidQueen Edge",
+    badge: "Recommended",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://player.vidqueen.st/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://player.vidqueen.st/embed/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "movies111",
+    name: "Server 2",
     quality: "1080p / 4K Stream",
     speed: "111Movies CDN",
-    badge: "Recommended",
+    badge: "Top Mirror",
     getUrl: (tmdbId, isTv, season, episode) => {
       return isTv
         ? `https://111movies.net/tv/${tmdbId}/${season || 1}/${episode || 1}`
@@ -478,7 +490,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "rive",
-    name: "Server 29",
+    name: "Server 30",
     quality: "1080p / Multi-CDN",
     speed: "RiveStream",
     badge: "Multi-Source",
@@ -486,18 +498,6 @@ const STREAM_SERVERS = [
       return isTv
         ? `https://www.rivestream.app/embed?type=tv&id=${tmdbId}&season=${season || 1}&episode=${episode || 1}`
         : `https://www.rivestream.app/embed?type=movie&id=${tmdbId}`;
-    },
-  },
-  {
-    id: "vidqueen",
-    name: "Server 30",
-    quality: "1080p / 4K Pro",
-    speed: "VidQueen Edge",
-    badge: "Top Mirror",
-    getUrl: (tmdbId, isTv, season, episode) => {
-      return isTv
-        ? `https://player.vidqueen.st/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
-        : `https://player.vidqueen.st/embed/movie/${tmdbId}`;
     },
   },
   {
