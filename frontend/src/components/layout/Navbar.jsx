@@ -156,7 +156,11 @@ function Navbar({ onSearch, onWatchlist, onHistory, onHome, onDiscover, onTrendi
 
   function handleWatchlist() {
     setMenuOpen(false);
-    onWatchlist?.();
+    if (onWatchlist) {
+      onWatchlist();
+    } else {
+      navigate("/?tab=Watchlist");
+    }
   }
 
   return (

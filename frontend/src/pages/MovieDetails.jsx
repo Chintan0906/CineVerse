@@ -44,6 +44,7 @@ import StreamRecommendations from "../components/player/StreamRecommendations";
 import { useLibrary } from "../hooks/useLibrary";
 import { useToast } from "../context/ToastContext";
 import { useHeroScrollBackdrop } from "../hooks/useHeroScrollBackdrop";
+import { openListPicker } from "../components/common/WatchlistPickerModal";
 
 function MovieDetailsSkeleton({ onBack }) {
   return (
@@ -114,14 +115,24 @@ function MovieDetails() {
 
   const {
     watchlist,
+    lists,
     history,
     toggleWatchlist: updateWatchlist,
+    getListsForItem,
     recordPlay,
     saveProgress,
     removeFromContinueWatching,
     restoreToContinueWatching,
     startOver,
   } = useLibrary();
+
+  const itemListIds = getListsForItem(id);
+  const itemListLabel =
+    itemListIds.length === 0
+      ? "Save to List"
+      : itemListIds.length === 1
+      ? `In ${lists.find((l) => l.id === itemListIds[0])?.name || "List"}`
+      : `In ${itemListIds.length} Lists`;
 
   const savedHistory = (history || []).find(
     (item) => String(item.tmdbId || item.id) === String(id)
@@ -1344,12 +1355,14 @@ function MovieDetails() {
                 )}
 
                 <button
-                  className={`btn-secondary details-btn-icon-only ${isSaved ? "saved" : ""}`}
-                  onClick={() => toggleWatchlist(movie)}
-                  aria-label={isSaved ? "Remove from My List" : "Add to List"}
-                  title={isSaved ? "In My List" : "Add to List"}
+                  type="button"
+                  className={`btn-secondary details-btn-save-list ${isSaved ? "saved" : ""}`}
+                  onClick={() => openListPicker(movie)}
+                  aria-label={isSaved ? "Manage watchlist folders for this title" : "Save to Watchlist Folder"}
+                  title={itemListLabel}
                 >
-                  {isSaved ? <Check size={18} strokeWidth={2.4} /> : <Plus size={18} strokeWidth={2.4} />}
+                  {isSaved ? <Check size={16} strokeWidth={2.4} /> : <Bookmark size={16} />}
+                  <span>{itemListLabel}</span>
                 </button>
 
                 {trailerKey && (

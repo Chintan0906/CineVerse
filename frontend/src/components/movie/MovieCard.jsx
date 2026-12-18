@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useToast } from "../../context/ToastContext";
 import { prefetchMediaDetails } from "../../services/movieService";
+import { openListPicker } from "../common/WatchlistPickerModal";
 
 function getCardPosterUrl(poster) {
   if (!poster || typeof poster !== "string") return "";
@@ -31,6 +32,7 @@ function MovieCard({
   isContinueWatching = false,
   isHistoryRow = false,
   onRemoveFromContinueWatching,
+  onRemoveFromList,
   onStartOver,
 }) {
   const [imageError, setImageError] = useState(false);
@@ -92,6 +94,11 @@ function MovieCard({
 
   const handleWatchlistClick = (event) => {
     event.stopPropagation();
+    const idStr = String(movie?.tmdbId || movie?.id || "");
+    if (/^\d+$/.test(idStr)) {
+      openListPicker(movie);
+      return;
+    }
 
     if (onToggleWatchlist) {
       onToggleWatchlist(movie);
@@ -211,23 +218,28 @@ function MovieCard({
             </>
           )}
 
-          {/* Remove from Continue Watching */}
-          {onRemoveFromContinueWatching && (
+          {/* Remove from Continue Watching / Folder */}
+          {(onRemoveFromContinueWatching || onRemoveFromList) && (
             <button
               type="button"
               className="continue-remove-button"
               onClick={(event) => {
                 event.stopPropagation();
-                onRemoveFromContinueWatching(movie);
+                if (onRemoveFromList) onRemoveFromList(movie);
+                else onRemoveFromContinueWatching?.(movie);
               }}
-              aria-label={`Remove ${movie.title} from Continue Watching`}
-              title="Remove from Continue Watching"
+              aria-label={
+                onRemoveFromList
+                  ? `Remove ${movie.title} from this list`
+                  : `Remove ${movie.title} from Continue Watching`
+              }
+              title={onRemoveFromList ? "Remove from this list" : "Remove from Continue Watching"}
             >
               <X size={15} strokeWidth={2.5} aria-hidden="true" />
             </button>
           )}
 
-          {/* Watchlist Button */}
+          {/* Watchlist / Lists Button */}
           <button
             type="button"
             className={`watchlist-button ${
@@ -236,10 +248,10 @@ function MovieCard({
             onClick={handleWatchlistClick}
             aria-label={
               isSaved
-                ? `Remove ${movie.title} from My List`
-                : `Add ${movie.title} to My List`
+                ? `Manage lists for ${movie.title}`
+                : `Save ${movie.title} to a list`
             }
-            title={isSaved ? "Remove from My List" : "Add to My List"}
+            title={isSaved ? "Saved in lists (click to manage)" : "Save to a list or folder"}
           >
             {isSaved ? (
               <Check size={16} strokeWidth={2.5} />

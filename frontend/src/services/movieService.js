@@ -1,5 +1,6 @@
 import { movies as fallbackMovies } from "../data/movies";
 import { getOttProviderBySlug } from "../data/ottProviders";
+import { getCuratedPlaylistBySlug } from "../data/curatedPlaylists";
 
 const isLocalhost =
   typeof window !== "undefined" &&
@@ -1841,4 +1842,95 @@ export async function searchOttCatalog(slug, query, category = "all") {
   } catch (_) {
     return [];
   }
+}
+
+const curatedPlaylistCache = new Map();
+
+export async function getCuratedPlaylistItems(
+  slug,
+  { category = "all", sort = "popular", page = 1 } = {}
+) {
+  const playlist = getCuratedPlaylistBySlug(slug);
+  if (!playlist) return [];
+
+  const cacheKey = `${slug}:${category}:${sort}:${page}`;
+  if (curatedPlaylistCache.has(cacheKey)) {
+    return curatedPlaylistCache.get(cacheKey);
+  }
+
+  try {
+    const ssRaw = sessionStorage.getItem(`cineverse_playlist_v1_${cacheKey}`);
+    if (ssRaw) {
+      const parsed = JSON.parse(ssRaw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        curatedPlaylistCache.set(cacheKey, parsed);
+        return parsed;
+      }
+    }
+  } catch (_) {}
+
+  const replaceSort = (query, targetSort) => {
+    if (!query) return null;
+    if (targetSort === "top_rated") {
+      return query.replace(/sort_by=[^&]+/, "sort_by=vote_average.desc");
+    }
+    if (targetSort === "newest") {
+      return query.replace(/sort_by=[^&]+/, "sort_by=primary_release_date.desc");
+    }
+    return query;
+  };
+
+  const replaceTvSort = (query, targetSort) => {
+    if (!query) return null;
+    if (targetSort === "top_rated") {
+      return query.replace(/sort_by=[^&]+/, "sort_by=vote_average.desc");
+    }
+    if (targetSort === "newest") {
+      return query.replace(/sort_by=[^&]+/, "sort_by=first_air_date.desc");
+    }
+    return query;
+  };
+
+  const mQuery = category !== "series" ? replaceSort(playlist.movieQuery, sort) : null;
+  const tQuery = category !== "movies" ? replaceTvSort(playlist.tvQuery, sort) : null;
+
+  const [mRes, tRes] = await Promise.all([
+    mQuery
+      ? fetchWithTimeout(`${TMDB_PROXY_URL}/discover/movie?${mQuery}&page=${page}`, {}, 5000)
+          .then((r) => (r.ok ? r.json() : { results: [] }))
+          .catch(() => ({ results: [] }))
+      : Promise.resolve({ results: [] }),
+    tQuery
+      ? fetchWithTimeout(`${TMDB_PROXY_URL}/discover/tv?${tQuery}&page=${page}`, {}, 5000)
+          .then((r) => (r.ok ? r.json() : { results: [] }))
+          .catch(() => ({ results: [] }))
+      : Promise.resolve({ results: [] }),
+  ]);
+
+  const mItems = (mRes.results || [])
+    .filter((item) => item?.id && item?.poster_path)
+    .map((item) => normalizeTMDBMovie(item, false))
+    .filter(Boolean);
+  const tItems = (tRes.results || [])
+    .filter((item) => item?.id && item?.poster_path)
+    .map((item) => normalizeTMDBMovie(item, true))
+    .filter(Boolean);
+
+  const merged = dedupeTypedTitles([...mItems, ...tItems]);
+  if (sort === "newest") {
+    merged.sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
+  } else if (sort === "top_rated") {
+    merged.sort((a, b) => parseFloat(b.rating || 0) - parseFloat(a.rating || 0));
+  } else {
+    merged.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+  }
+
+  if (merged.length > 0) {
+    curatedPlaylistCache.set(cacheKey, merged);
+    try {
+      sessionStorage.setItem(`cineverse_playlist_v1_${cacheKey}`, JSON.stringify(merged));
+    } catch (_) {}
+  }
+
+  return merged;
 }

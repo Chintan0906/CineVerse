@@ -22,6 +22,7 @@ function MovieRow({
   isContinueWatching = false,
   isHistoryRow = false,
   onRemoveFromContinueWatching,
+  onRemoveFromList,
   onStartOver,
 }) {
   const rowRef = useRef(null);
@@ -129,6 +130,7 @@ function MovieRow({
               isContinueWatching={isContinueWatching}
               isHistoryRow={isHistoryRow}
               onRemoveFromContinueWatching={onRemoveFromContinueWatching}
+              onRemoveFromList={onRemoveFromList}
               onStartOver={onStartOver}
             />
           </div>

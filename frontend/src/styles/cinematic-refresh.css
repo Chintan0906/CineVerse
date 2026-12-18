@@ -8556,8 +8556,772 @@ body {
   color: #ffffff;
 }
 
+.movie-card .watchlist-button.saved {
+  background: rgba(10, 18, 20, 0.92) !important;
+  border-color: rgba(117, 227, 205, 0.72) !important;
+  color: #75e3cd !important;
+}
+
+.movie-card .watchlist-button:hover {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  color: #070a0d !important;
+}
+
 .cine-player-control-btn.is-active {
   border-color: rgba(117, 227, 205, 0.52);
   background: rgba(117, 227, 205, 0.16);
   color: #a8ffeb;
+}
+
+/* ==========================================================================
+   WATCHLIST FOLDERS, CUSTOM LISTS, PICKER MODAL & CURATED PLAYLISTS
+   ========================================================================== */
+
+.details-btn-save-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.details-btn-save-list.saved {
+  border-color: rgba(117, 227, 205, 0.45);
+  background: rgba(117, 227, 205, 0.14);
+  color: #a8ffeb;
+}
+
+/* List Picker Modal */
+.cv-list-picker-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: rgba(5, 8, 12, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.cv-list-picker-modal {
+  width: min(440px, 100%);
+  max-height: min(86vh, 640px);
+  display: flex;
+  flex-direction: column;
+  background: #0d1218;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+  color: #f4fbf9;
+}
+
+.cv-list-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.cv-list-picker-media {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cv-list-picker-thumb {
+  width: 44px;
+  height: 62px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.cv-list-picker-thumb.fallback {
+  display: grid;
+  place-items: center;
+  background: #141c24;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.cv-list-picker-title-group {
+  min-width: 0;
+}
+
+.cv-list-picker-eyebrow {
+  display: block;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #75e3cd;
+  margin-bottom: 2px;
+}
+
+.cv-list-picker-title-group h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cv-list-picker-title-group p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.cv-list-picker-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.85);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.cv-list-picker-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.cv-list-picker-folders {
+  padding: 12px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cv-list-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: #f4fbf9;
+  cursor: pointer;
+  text-align: left;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.cv-list-picker-row:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.cv-list-picker-row.is-selected {
+  border-color: rgba(117, 227, 205, 0.45);
+  background: rgba(117, 227, 205, 0.1);
+}
+
+.cv-list-picker-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.cv-list-picker-name-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.cv-list-picker-name {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cv-list-picker-count {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.cv-list-picker-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.72);
+  flex-shrink: 0;
+}
+
+.cv-list-picker-check.checked {
+  background: #75e3cd;
+  border-color: #75e3cd;
+  color: #061314;
+}
+
+.cv-list-picker-create-form {
+  padding: 14px 16px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.025);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cv-list-picker-input,
+.wl-form-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 12, 16, 0.9);
+  color: #ffffff;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.cv-list-picker-input:focus,
+.wl-form-input:focus {
+  border-color: rgba(117, 227, 205, 0.65);
+}
+
+.cv-list-picker-accents,
+.wl-accent-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cv-accent-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 150ms ease, border-color 150ms ease;
+}
+
+.cv-accent-swatch.active {
+  border-color: #ffffff;
+  transform: scale(1.14);
+}
+
+.cv-list-picker-create-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.cv-list-picker-footer {
+  padding: 12px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cv-list-picker-new-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4fbf9;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cv-list-picker-new-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.cv-list-picker-done-btn {
+  padding: 8px 18px !important;
+  font-size: 13px !important;
+}
+
+/* Watchlist Folders Hub */
+.watchlist-folders-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 12px 0 28px;
+}
+
+.wl-hub-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.wl-hub-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  color: #75e3cd;
+  margin-bottom: 6px;
+}
+
+.wl-hub-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: clamp(22px, 2.5vw, 30px);
+  color: #ffffff;
+}
+
+.wl-hub-count-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.wl-hub-subtitle {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.wl-hub-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.wl-action-btn.danger {
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fca5a5;
+}
+
+.wl-action-btn.danger:hover {
+  background: rgba(220, 38, 38, 0.18);
+  border-color: rgba(248, 113, 113, 0.7);
+  color: #ffffff;
+}
+
+.wl-inline-rename-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 21, 28, 0.88);
+}
+
+.wl-inline-rename-bar .wl-form-input {
+  max-width: 320px;
+}
+
+.wl-create-panel {
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(117, 227, 205, 0.28);
+  background: rgba(12, 18, 24, 0.92);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wl-create-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.wl-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wl-form-field span {
+  font-size: 12px;
+  font-weight: 650;
+  color: rgba(255, 255, 255, 0.76);
+}
+
+.wl-create-quick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wl-quick-label {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.wl-quick-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.wl-quick-chip:hover {
+  border-color: rgba(117, 227, 205, 0.5);
+  color: #ffffff;
+}
+
+.wl-create-bottom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.wl-folders-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 2px 8px;
+  scrollbar-width: thin;
+}
+
+.wl-folder-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.045);
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.wl-folder-tab:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+.wl-folder-tab.active {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #070a0d;
+}
+
+.wl-folder-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.wl-folder-tab.active .wl-folder-dot {
+  box-shadow: 0 0 0 2px rgba(7, 10, 13, 0.2);
+}
+
+.wl-folder-tab-count {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+}
+
+.wl-folder-tab.active .wl-folder-tab-count {
+  background: rgba(7, 10, 13, 0.12);
+}
+
+.wl-items-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 20px 16px;
+}
+
+.wl-empty-state {
+  margin: 8px 0 4px;
+}
+
+.wl-empty-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.wl-curated-block {
+  margin-top: 26px;
+}
+
+.wl-loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 54px 20px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 14px;
+}
+
+/* Curated Playlists Grid & Dedicated Playlist Page */
+.curated-playlists-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 14px;
+}
+
+.curated-playlist-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(15, 20, 27, 0.86);
+  color: #f4fbf9;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+}
+
+.curated-playlist-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--playlist-accent, #75e3cd);
+}
+
+.curated-playlist-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.32);
+  background: rgba(22, 30, 39, 0.94);
+}
+
+.curated-playlist-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--playlist-accent, #75e3cd);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 850;
+  letter-spacing: 0.06em;
+  flex-shrink: 0;
+}
+
+.curated-playlist-badge.large {
+  width: 66px;
+  height: 66px;
+  font-size: 16px;
+  border-radius: 16px;
+}
+
+.curated-playlist-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.curated-playlist-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.curated-playlist-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.curated-playlist-cat {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.72);
+  flex-shrink: 0;
+}
+
+.curated-playlist-tagline {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.62);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.curated-playlist-arrow {
+  color: rgba(255, 255, 255, 0.45);
+  flex-shrink: 0;
+}
+
+.curated-playlist-card:hover .curated-playlist-arrow {
+  color: #ffffff;
+}
+
+/* Playlist Page */
+.playlist-page-main {
+  padding-top: 94px;
+  padding-inline: clamp(18px, 4vw, 56px);
+  padding-bottom: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.playlist-hero-banner {
+  position: relative;
+  padding: clamp(20px, 3vw, 32px);
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(135deg, rgba(14, 20, 28, 0.96), rgba(9, 13, 18, 0.92));
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow: hidden;
+}
+
+.playlist-hero-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: var(--playlist-accent, #75e3cd);
+}
+
+.playlist-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.playlist-hero-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.playlist-hero-body {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.playlist-hero-body h1 {
+  margin: 0;
+  font-size: clamp(26px, 3.6vw, 40px);
+  color: #ffffff;
+}
+
+.playlist-hero-tagline {
+  margin: 6px 0 0;
+  max-width: 700px;
+  font-size: 14.5px;
+  color: rgba(255, 255, 255, 0.72);
+  line-height: 1.5;
+}
+
+.playlist-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.playlist-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.playlist-load-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0;
+}
+
+@media (max-width: 640px) {
+  .wl-items-grid {
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 16px 12px;
+  }
+
+  .curated-playlists-grid {
+    grid-template-columns: 1fr;
+  }
 }

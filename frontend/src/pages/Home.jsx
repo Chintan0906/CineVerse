@@ -21,6 +21,8 @@ import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import MovieRow from "../components/movie/MovieRow";
 import MovieCard from "../components/movie/MovieCard";
+import WatchlistFoldersView from "../components/movie/WatchlistFoldersView";
+import { openListPicker } from "../components/common/WatchlistPickerModal";
 import HeroSlideshow from "../components/hero/HeroSlideshow";
 import CineStreamPlayer from "../components/player/CineStreamPlayer";
 import StreamRecommendations from "../components/player/StreamRecommendations";
@@ -33,6 +35,7 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { OTT_PROVIDERS, getOttLogoUrl } from "../data/ottProviders";
 import { SPORTS_HUBS } from "../data/sportsHubs";
+import { CURATED_PLAYLISTS } from "../data/curatedPlaylists";
 import { getLatestF1Session, getF1SessionWeather } from "../services/f1Service";
 import { searchMovies, getMovieById, getTVShowById, getTVSeasonEpisodes, getMoviesByGenre, getMovieRecommendations, getCuratedRecommendations, recordUserStreamingActivity, matchesGenreLabel } from "../services/movieService";
 import "../components/hero/HeroSlideshow.css";
@@ -45,8 +48,13 @@ function Home() {
   const { showToast } = useToast();
   const {
     watchlist,
+    lists,
     history,
     toggleWatchlist: updateWatchlist,
+    toggleItemInList,
+    createList,
+    renameList,
+    deleteList,
     recordPlay,
     saveProgress,
     removeFromContinueWatching,
@@ -1267,17 +1275,22 @@ function getCleanMovieSynopsis(movie, genres = []) {
 
         {/* MOVIE CATALOGUE & SEARCH RESULTS */}
         <div className="catalogue">
-          {/* WATCHLIST VIEW */}
+          {/* WATCHLIST FOLDERS & CUSTOM LISTS VIEW */}
           {activeTab === "Watchlist" && (
-            <MovieRow
-              title="My Watchlist"
-              subtitle="Movies you've saved to watch later"
-              movies={watchlistMovies}
-              onSelect={handleSelectMovie}
-              onPlay={handlePlay}
-              watchlist={watchlist}
+            <WatchlistFoldersView
+              lists={lists}
+              watchlist={watchlistMovies}
+              onSelectMovie={handleSelectMovie}
+              onPlayMovie={handlePlay}
               onToggleWatchlist={toggleWatchlist}
-              showCount={true}
+              onToggleItemInList={toggleItemInList}
+              onCreateList={createList}
+              onRenameList={renameList}
+              onDeleteList={deleteList}
+              onBrowseHome={() => {
+                setActiveTab("Home");
+                scrollToSection("home");
+              }}
             />
           )}
 
@@ -1442,6 +1455,46 @@ function getCleanMovieSynopsis(movie, genres = []) {
                 </div>
               </section>
 
+              {/* Curated Playlists */}
+              <section className="movie-section ott-showcase-section" id="curated-playlists" aria-label="Curated Playlists">
+                <div className="movie-section-header">
+                  <div className="movie-section-heading">
+                    <div>
+                      <h2 className="movie-section-title">Curated Playlists</h2>
+                      <p className="movie-section-subtitle">
+                        Ready-made Marvel, DC, Horror, Anime, Studio Ghibli &amp; mood collections
+                      </p>
+                    </div>
+                    <span className="movie-section-count">{CURATED_PLAYLISTS.length} playlists</span>
+                  </div>
+                </div>
+
+                <div className="curated-playlists-grid">
+                  {CURATED_PLAYLISTS.map((pl) => (
+                    <button
+                      key={pl.slug}
+                      type="button"
+                      className="curated-playlist-card"
+                      style={{ "--playlist-accent": pl.accent }}
+                      onClick={() => navigate(`/playlist/${pl.slug}`)}
+                      aria-label={`Open ${pl.name} playlist`}
+                    >
+                      <div className="curated-playlist-badge" aria-hidden="true">
+                        <span>{pl.badge}</span>
+                      </div>
+                      <div className="curated-playlist-meta">
+                        <div className="curated-playlist-title-row">
+                          <span className="curated-playlist-name">{pl.name}</span>
+                          <span className="curated-playlist-cat">{pl.category}</span>
+                        </div>
+                        <span className="curated-playlist-tagline">{pl.tagline}</span>
+                      </div>
+                      <ChevronRight size={18} className="curated-playlist-arrow" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </section>
+
               {continueWatchingMovies.length > 0 && (
                 <MovieRow
                   id="continue-watching"
@@ -1555,26 +1608,6 @@ function getCleanMovieSynopsis(movie, genres = []) {
             </div>
           )}
 
-          {/* WATCHLIST EMPTY STATE */}
-          {activeTab === "Watchlist" && watchlistMovies.length === 0 && (
-            <div className="empty-state">
-              <Clock3 size={32} />
-              <div>
-                <h3>Your watchlist is empty</h3>
-                <p>Click "+ My List" on any movie card to save it for later.</p>
-              </div>
-              <button
-                className="btn-primary"
-                onClick={() => {
-                  setActiveTab("Home");
-                  scrollToSection("home");
-                }}
-              >
-                Browse Movies
-                <ChevronRight size={17} />
-              </button>
-            </div>
-          )}
         </div>
       </main>
 
@@ -1733,7 +1766,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
 
                 <button
                   className="btn-secondary"
-                  onClick={() => toggleWatchlist(selectedMovie)}
+                  onClick={() => openListPicker(selectedMovie)}
                 >
                   {isSaved(selectedMovie.id) ? (
                     <Check size={18} />
@@ -1741,8 +1774,8 @@ function getCleanMovieSynopsis(movie, genres = []) {
                     <Plus size={18} />
                   )}
                   {isSaved(selectedMovie.id)
-                    ? "In My List"
-                    : "Add to My List"}
+                    ? "Saved in Lists"
+                    : "Save to List"}
                 </button>
               </div>
             </div>
