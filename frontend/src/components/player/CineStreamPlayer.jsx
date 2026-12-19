@@ -34,6 +34,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { movies as fallbackMovies } from "../../data/movies";
+import { getMovieRecommendations } from "../../services/movieService";
 
 // Robust SRT & WebVTT Subtitle Parser
 function parseSubtitles(content) {
@@ -816,6 +817,19 @@ const STREAM_SERVERS = [
       }
       return `https://embed.cinelite.st/movie/${tmdbId}?${params.toString()}`;
     },
+  },
+  {
+    id: "nepu",
+    name: "Server 55",
+    quality: "Full HD External",
+    speed: "NEPU Stream Self-Hosted",
+    badge: "External Site",
+    // NEPU Stream (nepu.xn--6frz82g) offers no public TMDB-id embed endpoint:
+    // each title has a single internal "Full HD" source served by its own PHP
+    // backend (POST /ajax/embed -> PlayerJS embed code with a per-request
+    // signed /ajax/hls manifest backed by eu-4.maho-cdn.com), so this server
+    // opens the NEPU site directly rather than iframing a title embed.
+    getUrl: () => "https://nepu.xn--6frz82g/",
   },
 ];
 
@@ -1865,9 +1879,34 @@ function CineStreamPlayer({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [showAudioSubModal, serverDropdownOpen, drawerOpen]);
 
+  const [preciseRecommendations, setPreciseRecommendations] = useState([]);
+
+  // Fetch precise franchise-first + scored similar titles directly from backend
+  useEffect(() => {
+    if (!tmdbId || !/^\d+$/.test(tmdbId)) {
+      setPreciseRecommendations([]);
+      return undefined;
+    }
+    let active = true;
+    getMovieRecommendations(tmdbId, isTv ? "tv" : "movie")
+      .then((list) => {
+        if (!active) return;
+        if (Array.isArray(list) && list.length > 0) {
+          setPreciseRecommendations(list);
+        } else {
+          setPreciseRecommendations([]);
+        }
+      })
+      .catch(() => {
+        if (active) setPreciseRecommendations([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tmdbId, isTv]);
+
   const drawerRecommendations = useMemo(() => {
     const currentId = String(tmdbId || "");
-    const list = Array.isArray(recommendations) && recommendations.length > 0 ? recommendations : [];
     const dedupe = (items) =>
       items
         .filter((item) => item && String(item.id || item.tmdbId || "") !== currentId)
@@ -1877,12 +1916,33 @@ function CineStreamPlayer({
               (c) => String(c.id || c.tmdbId) === String(item.id || item.tmdbId)
             ) === idx
         );
-    let filtered = dedupe(list);
+
+    const primaryList =
+      preciseRecommendations.length > 0
+        ? preciseRecommendations
+        : Array.isArray(recommendations) && recommendations.length > 0
+        ? recommendations
+        : [];
+
+    let filtered = dedupe(primaryList);
     if (filtered.length === 0) {
       filtered = dedupe(getCatalogueBackup());
+      return filtered.slice(0, 8);
     }
+
+    // Balance the 8 drawer picks: show up to 6 same-franchise entries first,
+    // followed by top-scored similar titles so both franchise and discovery shine.
+    const franchisePicks = filtered.filter((item) => item.isFranchise);
+    const similarPicks = filtered.filter((item) => !item.isFranchise);
+    if (franchisePicks.length > 0 && similarPicks.length > 0) {
+      const maxFranchise = Math.min(franchisePicks.length, 6);
+      const selectedFranchise = franchisePicks.slice(0, maxFranchise);
+      const selectedSimilar = similarPicks.slice(0, 8 - selectedFranchise.length);
+      return [...selectedFranchise, ...selectedSimilar];
+    }
+
     return filtered.slice(0, 8);
-  }, [recommendations, tmdbId]);
+  }, [preciseRecommendations, recommendations, tmdbId]);
 
   const mediaRating = Number(media?.rating ?? media?.vote_average ?? 0);
   const mediaYear =
@@ -2538,6 +2598,9 @@ function CineStreamPlayer({
                             <div className="cine-drawer-media-fallback">
                               <Film size={20} />
                             </div>
+                          )}
+                          {item.isFranchise && (
+                            <span className="cine-drawer-rec-tag">Franchise</span>
                           )}
                           <span className="cine-drawer-rec-play" aria-hidden="true">
                             <Play size={14} fill="#ffffff" />
