@@ -818,19 +818,6 @@ const STREAM_SERVERS = [
       return `https://embed.cinelite.st/movie/${tmdbId}?${params.toString()}`;
     },
   },
-  {
-    id: "nepu",
-    name: "Server 55",
-    quality: "Full HD External",
-    speed: "NEPU Stream Self-Hosted",
-    badge: "External Site",
-    // NEPU Stream (nepu.xn--6frz82g) offers no public TMDB-id embed endpoint:
-    // each title has a single internal "Full HD" source served by its own PHP
-    // backend (POST /ajax/embed -> PlayerJS embed code with a per-request
-    // signed /ajax/hls manifest backed by eu-4.maho-cdn.com), so this server
-    // opens the NEPU site directly rather than iframing a title embed.
-    getUrl: () => "https://nepu.xn--6frz82g/",
-  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
