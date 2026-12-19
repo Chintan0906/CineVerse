@@ -18,6 +18,8 @@ function SportsHubPage({
   infoPoints = [],
   streams,
   officialLinks = [],
+  topSection = null,
+  streamContextLabel = null,
 }) {
   const navigate = useNavigate();
 
@@ -72,7 +74,13 @@ function SportsHubPage({
             </span>
           </div>
 
-          <SportsStreamPlayer sportName={sportName} streams={streams} />
+          {topSection}
+
+          <SportsStreamPlayer
+            sportName={sportName}
+            streams={streams}
+            contextLabel={streamContextLabel}
+          />
 
           <section className="f1-featured-grid" aria-label={`${sportName} hub details`}>
             <article className="f1-session-feature-card">

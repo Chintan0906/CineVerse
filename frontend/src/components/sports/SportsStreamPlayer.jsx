@@ -5,7 +5,7 @@ import { ExternalLink, Play, Server } from "lucide-react";
 // Mirrors the Formula 1 hub player (f1-stream-* styles): the third-party
 // iframe is only mounted after the viewer presses play or picks a server,
 // and switching servers remounts it via `key`.
-function SportsStreamPlayer({ sportName, streams }) {
+function SportsStreamPlayer({ sportName, streams, contextLabel }) {
   const [activeStreamId, setActiveStreamId] = useState(streams[0]?.id);
   const [streamStarted, setStreamStarted] = useState(false);
 
@@ -37,7 +37,8 @@ function SportsStreamPlayer({ sportName, streams }) {
             <h2>Live Stream</h2>
             <p>
               Now streaming via {activeLabel}
-              {activeProvider} · {streams.length} servers available
+              {activeProvider}
+              {contextLabel ? ` · ${contextLabel}` : ""} · {streams.length} servers available
             </p>
           </div>
         </div>
@@ -70,7 +71,7 @@ function SportsStreamPlayer({ sportName, streams }) {
             key={activeStream.id}
             className="f1-stream-iframe"
             src={activeStream.url}
-            title={`${sportName} Live Stream - ${activeLabel}${activeProvider}`}
+            title={`${sportName}${contextLabel ? ` (${contextLabel})` : ""} Live Stream - ${activeLabel}${activeProvider}`}
             allow="autoplay *; encrypted-media *; picture-in-picture *; fullscreen *"
             allowFullScreen={true}
             referrerPolicy="origin-when-cross-origin"
@@ -87,7 +88,8 @@ function SportsStreamPlayer({ sportName, streams }) {
             <span className="f1-stream-placeholder-title">Watch Live</span>
             <span className="f1-stream-placeholder-sub">
               Stream via {activeLabel}
-              {activeProvider} — pick any of the {streams.length} servers below
+              {activeProvider}
+              {contextLabel ? ` · ${contextLabel}` : ""} — pick any of the {streams.length} servers below
             </span>
           </button>
         )}
