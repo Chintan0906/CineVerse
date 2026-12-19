@@ -647,20 +647,8 @@ const STREAM_SERVERS = [
     },
   },
   {
-    id: "cinelite",
-    name: "Server 43",
-    quality: "1080p Lightweight",
-    speed: "CineLite Mirror",
-    badge: "Fast Load",
-    getUrl: (tmdbId, isTv, season, episode) => {
-      return isTv
-        ? `https://embed.cinelite.st/${tmdbId}/${season || 1}/${episode || 1}`
-        : `https://embed.cinelite.st/${tmdbId}`;
-    },
-  },
-  {
     id: "vumeto",
-    name: "Server 44",
+    name: "Server 43",
     quality: "1080p Live Stream",
     speed: "Vumeto Node",
     badge: "Cloud Feed",
@@ -781,7 +769,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "streammafia",
-    name: "Server 54",
+    name: "Server 53",
     quality: "1080p Zero-Ad Stream",
     speed: "StreamMafia Node",
     badge: "Ad-Free",
@@ -789,6 +777,39 @@ const STREAM_SERVERS = [
       return isTv
         ? `https://nhdapi.com/tv/${tmdbId}/${season || 1}/${episode || 1}`
         : `https://nhdapi.com/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "cinelite",
+    name: "Server 54",
+    quality: "1080p / 4K Smart Resume",
+    speed: "CineLite Embed",
+    badge: "Smart Player",
+    getUrl: (tmdbId, isTv, season, episode, currentTime, media, anilistId) => {
+      const params = new URLSearchParams({
+        color: "mint",
+        quality: "1080p",
+      });
+      if (currentTime && Number(currentTime) >= 15) {
+        params.set("t", String(Math.floor(Number(currentTime))));
+      } else {
+        params.set("reset", "1");
+      }
+      const isAnimeTitle = Boolean(
+        anilistId &&
+          isTv &&
+          (media?.mediaType === "anime" ||
+            (String(media?.originalLanguage || "").toLowerCase() === "ja" &&
+              Array.isArray(media?.genres) &&
+              media.genres.some((g) => /anim/i.test(String(g)))))
+      );
+      if (isAnimeTitle) {
+        return `https://embed.cinelite.st/anime/${anilistId}/${Math.max(1, Number(episode) || 1)}?${params.toString()}`;
+      }
+      if (isTv) {
+        return `https://embed.cinelite.st/tv/${tmdbId}/${Math.max(1, Number(season) || 1)}/${Math.max(1, Number(episode) || 1)}?${params.toString()}`;
+      }
+      return `https://embed.cinelite.st/movie/${tmdbId}?${params.toString()}`;
     },
   },
 ];
@@ -1617,6 +1638,48 @@ function CineStreamPlayer({
           }
         }
       }
+
+      // 6. CineLite (embed.cinelite.st) postMessage API
+      if (event.origin === "https://embed.cinelite.st") {
+        const eventData = event.data;
+        if (!eventData || typeof eventData !== "object") return;
+        const type = eventData.type;
+
+        if (type === "CINELITE_PLAYBACK_PROGRESS" && eventData.payload) {
+          const p = eventData.payload;
+          const timeSec = Number(p.currentTime) || 0;
+          const durationSec = Number(p.duration) || 0;
+          const epSeason = Number(p.season) || currSeason;
+          const epNum = Number(p.episode) || currEpisode;
+
+          if (timeSec >= 0) setCurrentPlayTime(timeSec);
+          if (p.completed) {
+            setSubPlaying(false);
+            if (autoNextEnabledRef.current && nextUpTargetRef.current) {
+              setAutoNextCountdown(8);
+            }
+          }
+          if (timeSec > 0 && durationSec > 0 && (Date.now() - lastSavedAt >= 10000 || p.completed)) {
+            onProgressRef.current?.(mediaRef.current, timeSec, durationSec, {
+              season: epSeason,
+              episode: epNum,
+            });
+            lastSavedAt = Date.now();
+          }
+        } else if (type === "CINELITE_PLAYER_STATE") {
+          setSubPlaying(Boolean(eventData.playing));
+        } else if (type === "CINELITE_EPISODE_CHANGED") {
+          const nextSeason = Number(eventData.season);
+          const nextEp = Number(eventData.episode);
+          if (nextSeason && nextSeason !== currSeason) {
+            handleSeasonSelect(nextSeason);
+          }
+          if (nextEp && nextEp !== currEpisode) {
+            setCurrEpisode(nextEp);
+            if (onEpisodeChange) onEpisodeChange(nextEp);
+          }
+        }
+      }
     };
 
     window.addEventListener("message", handleMessage);
@@ -1925,7 +1988,7 @@ function CineStreamPlayer({
               className="cine-stream-iframe"
               src={embedUrl}
               title={`Cinema Stream - ${activeServer.name} (${media?.title || "Movie"})`}
-              allow="autoplay *; encrypted-media *; picture-in-picture *; fullscreen *; display-capture *; accelerometer *; gyroscope *"
+              allow="autoplay *; encrypted-media *; picture-in-picture *; presentation *; fullscreen *; display-capture *; accelerometer *; gyroscope *"
               allowFullScreen={true}
               webkitallowfullscreen="true"
               mozallowfullscreen="true"
