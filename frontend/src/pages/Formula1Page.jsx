@@ -11,8 +11,10 @@ import {
   Flag,
   Loader2,
   MapPin,
+  Play,
   Radio,
   RefreshCw,
+  Server,
   Thermometer,
   Tv,
   Wind,
@@ -25,6 +27,7 @@ import {
   getF1SessionWeather,
   getLatestF1Session,
 } from "../services/f1Service";
+import { F1_STREAMS } from "../data/f1Streams";
 
 const SESSION_FILTERS = [
   { id: "all", label: "All Sessions" },
@@ -61,6 +64,8 @@ function Formula1Page() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [failedIcons, setFailedIcons] = useState({});
+  const [activeStreamId, setActiveStreamId] = useState(F1_STREAMS[0].id);
+  const [streamStarted, setStreamStarted] = useState(false);
 
   const loadInitialData = useCallback(async () => {
     setLoading(true);
@@ -123,6 +128,16 @@ function Formula1Page() {
     if (filteredSessions.length === 0) return 0;
     return Math.min(Math.max(selectedIndex, 0), filteredSessions.length - 1);
   }, [filteredSessions, selectedIndex]);
+
+  const activeStream = useMemo(
+    () => F1_STREAMS.find((stream) => stream.id === activeStreamId) || F1_STREAMS[0],
+    [activeStreamId]
+  );
+
+  const handleSelectStream = (streamId) => {
+    setActiveStreamId(streamId);
+    setStreamStarted(true);
+  };
 
   const handleSelectSession = useCallback(async (nextIndex) => {
     if (filteredSessions.length === 0) return;
@@ -261,6 +276,82 @@ function Formula1Page() {
                 <span className={surfaceBadgeClass}>{weather?.surface || "UNKNOWN"}</span>
               </div>
             </div>
+          </section>
+
+          {/* Live Stream Player + Provider Server Switcher */}
+          <section className="f1-stream-section" aria-label="Live Formula 1 stream">
+            <div className="f1-stream-header">
+              <div className="f1-stream-title-wrap">
+                <span className="f1-stream-live-dot" aria-hidden="true" />
+                <div>
+                  <h2>Live Stream</h2>
+                  <p>
+                    Now streaming via {activeStream.name} · {F1_STREAMS.length} servers available
+                  </p>
+                </div>
+              </div>
+
+              <a
+                href={activeStream.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="f1-ghost-btn f1-stream-open"
+              >
+                <ExternalLink size={14} aria-hidden="true" />
+                <span>Open {activeStream.name}</span>
+              </a>
+            </div>
+
+            <div className="f1-stream-frame-wrap">
+              {streamStarted ? (
+                <iframe
+                  key={activeStream.id}
+                  className="f1-stream-iframe"
+                  src={activeStream.url}
+                  title={`Live Stream - ${activeStream.name}`}
+                  allow="autoplay *; encrypted-media *; picture-in-picture *; fullscreen *"
+                  allowFullScreen={true}
+                  referrerPolicy="origin-when-cross-origin"
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="f1-stream-placeholder"
+                  onClick={() => setStreamStarted(true)}
+                >
+                  <span className="f1-stream-play-icon">
+                    <Play size={26} fill="currentColor" aria-hidden="true" />
+                  </span>
+                  <span className="f1-stream-placeholder-title">Watch Live</span>
+                  <span className="f1-stream-placeholder-sub">
+                    Stream via {activeStream.name} — pick any of the {F1_STREAMS.length} servers below
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <div className="f1-server-grid" role="group" aria-label="Select streaming server">
+              {F1_STREAMS.map((stream) => {
+                const isActive = stream.id === activeStream.id;
+                return (
+                  <button
+                    key={stream.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    className={`f1-server-chip ${isActive ? "is-active" : ""}`}
+                    onClick={() => handleSelectStream(stream.id)}
+                  >
+                    <Server size={13} aria-hidden="true" />
+                    <span>{stream.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="f1-stream-note">
+              CineVerse does not host or store any video content. Streams are embedded from
+              external providers — if a server is unavailable or blocked, try another server above.
+            </p>
           </section>
 
           {loading ? (
