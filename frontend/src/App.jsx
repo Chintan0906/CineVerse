@@ -47,6 +47,9 @@ const loadActorsFeedPage = () => import("./pages/ActorsFeedPage");
 const loadOttPage = () => import("./pages/OttPage");
 const loadOttSearchPage = () => import("./pages/OttSearchPage");
 const loadFormula1Page = () => import("./pages/Formula1Page");
+const loadFootballPage = () => import("./pages/FootballPage");
+const loadCricketPage = () => import("./pages/CricketPage");
+const loadTennisPage = () => import("./pages/TennisPage");
 const loadPlaylistPage = () => import("./pages/PlaylistPage");
 
 const MovieDetails = lazyWithRetry(loadMovieDetails);
@@ -60,6 +63,9 @@ const ActorsFeedPage = lazyWithRetry(loadActorsFeedPage);
 const OttPage = lazyWithRetry(loadOttPage);
 const OttSearchPage = lazyWithRetry(loadOttSearchPage);
 const Formula1Page = lazyWithRetry(loadFormula1Page);
+const FootballPage = lazyWithRetry(loadFootballPage);
+const CricketPage = lazyWithRetry(loadCricketPage);
+const TennisPage = lazyWithRetry(loadTennisPage);
 const PlaylistPage = lazyWithRetry(loadPlaylistPage);
 
 function RouteLoadingFallback() {
@@ -176,6 +182,9 @@ function AppRoutes() {
               <Route path="/ott/:slug/search" element={<OttSearchPage />} />
               <Route path="/playlist/:slug" element={<PlaylistPage />} />
               <Route path="/sports/f1" element={<Formula1Page />} />
+              <Route path="/sports/football" element={<FootballPage />} />
+              <Route path="/sports/cricket" element={<CricketPage />} />
+              <Route path="/sports/tennis" element={<TennisPage />} />
               <Route path="/login" element={<AuthPage mode="login" />} />
               <Route path="/register" element={<AuthPage mode="register" />} />
 

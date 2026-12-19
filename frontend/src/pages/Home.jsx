@@ -1581,7 +1581,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
                     <div>
                       <h2 className="movie-section-title">Sports</h2>
                       <p className="movie-section-subtitle">
-                        Live track telemetry, race calendars &amp; official sports hubs
+                        Formula 1 telemetry, football, cricket, tennis &amp; live sports hubs
                       </p>
                     </div>
                     <span className="movie-section-count">
