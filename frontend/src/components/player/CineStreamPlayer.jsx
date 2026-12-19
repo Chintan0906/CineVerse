@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   RotateCcw,
   Sparkles,
@@ -12,6 +12,7 @@ import {
   Film,
   Info,
   Maximize2,
+  Minimize2,
   Layers,
   Languages,
   Captions,
@@ -28,7 +29,11 @@ import {
   Clock,
   Zap,
   SkipForward,
+  ArrowLeft,
+  Star,
+  RefreshCw,
 } from "lucide-react";
+import { movies as fallbackMovies } from "../../data/movies";
 
 // Robust SRT & WebVTT Subtitle Parser
 function parseSubtitles(content) {
@@ -987,14 +992,44 @@ const STORAGE_KEYS = {
   LEGACY_SUB: "cineverse_legacy_sub_id",
 };
 
+const SERVERS_PER_PAGE = 4;
+
+function getCatalogueBackup() {
+  try {
+    const raw =
+      sessionStorage.getItem("cineverse_catalogue_cache") ||
+      localStorage.getItem("cineverse_catalogue_cache");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.movies) && parsed.movies.length > 0) {
+        return parsed.movies;
+      }
+    }
+  } catch {}
+  return fallbackMovies;
+}
+
+function resolveMediaImage(primary, secondary) {
+  const pick = (val) => {
+    if (!val || typeof val !== "string") return "";
+    if (val.startsWith("http://") || val.startsWith("https://") || val.startsWith("data:")) return val;
+    if (val.startsWith("/")) return `https://image.tmdb.org/t/p/w780${val}`;
+    return val;
+  };
+  return pick(primary) || pick(secondary) || "";
+}
+
 function CineStreamPlayer({
   media,
   onProgress,
   onStartOver,
+  onClose,
   seasons = [],
   episodes = [],
   onSeasonChange,
   onEpisodeChange,
+  recommendations = [],
+  onSelectRecommendation,
 }) {
   const [activeServer, setActiveServer] = useState(() => {
     if (media?.resumePlayback && Number(media.currentTime) >= 15) {
@@ -1022,9 +1057,11 @@ function CineStreamPlayer({
   const [serverStartTime, setServerStartTime] = useState(() =>
     media?.resumePlayback ? Number(media?.currentTime || 0) : 0
   );
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [serverDropdownOpen, setServerDropdownOpen] = useState(false);
   const [serverPage, setServerPage] = useState(() => {
     const idx = STREAM_SERVERS.findIndex((s) => s.id === activeServer.id);
-    return idx >= 0 ? Math.floor(idx / 8) : 0;
+    return idx >= 0 ? Math.floor(idx / SERVERS_PER_PAGE) : 0;
   });
   const liveTimeRef = useRef(media?.resumePlayback ? Number(media?.currentTime || 0) : 0);
 
@@ -1768,7 +1805,14 @@ function CineStreamPlayer({
   }, [autoNextCountdown, handlePlayNextUp]);
 
   const handleSelectServer = (server) => {
-    if (server.id === activeServer.id) return;
+    const idx = STREAM_SERVERS.findIndex((s) => s.id === server.id);
+    if (idx >= 0) {
+      setServerPage(Math.floor(idx / SERVERS_PER_PAGE));
+    }
+    if (server.id === activeServer.id) {
+      setServerDropdownOpen(false);
+      return;
+    }
     const resumeAt = Math.max(Number(liveTimeRef.current) || 0, Number(currentPlayTime) || 0);
     setServerStartTime(resumeAt);
     setIsChanging(true);
@@ -1781,8 +1825,79 @@ function CineStreamPlayer({
       window.history.replaceState({}, "", url.toString());
     } catch {}
     setReloadKey((prev) => prev + 1);
+    setServerDropdownOpen(false);
     setTimeout(() => setIsChanging(false), 300);
   };
+
+  const activeServerIndex = useMemo(() => {
+    const idx = STREAM_SERVERS.findIndex((s) => s.id === activeServer.id);
+    return idx >= 0 ? idx : 0;
+  }, [activeServer.id]);
+
+  const totalServerPages = Math.ceil(STREAM_SERVERS.length / SERVERS_PER_PAGE);
+
+  const handleOpenDrawer = useCallback(() => {
+    const idx = STREAM_SERVERS.findIndex((s) => s.id === activeServer.id);
+    if (idx >= 0) {
+      setServerPage(Math.floor(idx / SERVERS_PER_PAGE));
+    }
+    setDrawerOpen(true);
+  }, [activeServer.id]);
+
+  const handleCloseDrawer = useCallback(() => {
+    setServerDropdownOpen(false);
+    setDrawerOpen(false);
+  }, []);
+
+  // Step-by-step Escape key dismissal: Audio/Sub Modal -> Server Dropdown -> Side Drawer
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== "Escape") return;
+      if (showAudioSubModal) {
+        setShowAudioSubModal(false);
+      } else if (serverDropdownOpen) {
+        setServerDropdownOpen(false);
+      } else if (drawerOpen) {
+        setDrawerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showAudioSubModal, serverDropdownOpen, drawerOpen]);
+
+  const drawerRecommendations = useMemo(() => {
+    const currentId = String(tmdbId || "");
+    const list = Array.isArray(recommendations) && recommendations.length > 0 ? recommendations : [];
+    const dedupe = (items) =>
+      items
+        .filter((item) => item && String(item.id || item.tmdbId || "") !== currentId)
+        .filter(
+          (item, idx, arr) =>
+            arr.findIndex(
+              (c) => String(c.id || c.tmdbId) === String(item.id || item.tmdbId)
+            ) === idx
+        );
+    let filtered = dedupe(list);
+    if (filtered.length === 0) {
+      filtered = dedupe(getCatalogueBackup());
+    }
+    return filtered.slice(0, 8);
+  }, [recommendations, tmdbId]);
+
+  const mediaRating = Number(media?.rating ?? media?.vote_average ?? 0);
+  const mediaYear =
+    media?.year ||
+    (media?.release_date ? String(media.release_date).slice(0, 4) : "") ||
+    (media?.first_air_date ? String(media.first_air_date).slice(0, 4) : "");
+  const handleLabel = isTv
+    ? media?.isAnime || media?.genres?.some?.((g) => /anime/i.test(String(g?.name || g)))
+      ? "ANIME"
+      : "SERIES"
+    : "MOVIE";
+  const drawerPreviewImg = resolveMediaImage(
+    media?.backdrop || media?.backdrop_path,
+    media?.poster || media?.poster_path
+  );
 
   const handleReload = () => {
     setIsChanging(true);
@@ -1903,381 +2018,547 @@ function CineStreamPlayer({
       );
 
   return (
-    <div className="cine-stream-container">
-      <div className="cine-stream-layout">
-        {/* VIDEO PLAYER SCREEN */}
-        <div className="cine-stream-screen-col">
-          <div
-            ref={screenBoxRef}
-            className={`cine-screen-box ${isChanging ? "switching" : ""} ${isFullscreen ? "is-fullscreen" : ""}`}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDraggingFile(true);
-            }}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget)) {
-                setIsDraggingFile(false);
-              }
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
+    <div className={`cine-stream-container cine-theater-root ${drawerOpen ? "drawer-is-open" : ""}`}>
+      <div className="cine-theater-stage">
+        {/* FULL-VIEWPORT VIDEO PLAYER SCREEN */}
+        <div
+          ref={screenBoxRef}
+          className={`cine-screen-box cine-theater-screen ${isChanging ? "switching" : ""} ${isFullscreen ? "is-fullscreen" : ""} ${drawerOpen ? "is-blurred" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDraggingFile(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) {
               setIsDraggingFile(false);
-              if (e.dataTransfer?.files?.[0]) {
-                handleSubtitleFile(e.dataTransfer.files[0]);
-              }
-            }}
+            }
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDraggingFile(false);
+            if (e.dataTransfer?.files?.[0]) {
+              handleSubtitleFile(e.dataTransfer.files[0]);
+            }
+          }}
+        >
+          {/* DRAG & DROP HUD INDICATOR */}
+          {isDraggingFile && (
+            <div className="cine-drag-drop-hud">
+              <Upload size={44} className="drag-icon-pulse" />
+              <h4>Drop Subtitle File (.srt / .vtt) Here</h4>
+              <p>Will load and synchronize over your stream immediately</p>
+            </div>
+          )}
+
+          {/* CINEMATIC SUBTITLE TEXT OVERLAY (NO BACKGROUND BY DEFAULT) */}
+          {subEnabled && activeSubtitleText && (
+            <div className={`cine-custom-subtitles-overlay size-${subSize} pos-${subPosition}`}>
+              <div className={`cine-sub-pill bg-${subBg}`}>
+                {activeSubtitleText.split("\n").map((line, idx) => (
+                  <span
+                    key={idx}
+                    className="cine-sub-line"
+                    style={{ color: subColor }}
+                  >
+                    {line}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* AUTO-NEXT EPISODE COUNTDOWN OVERLAY */}
+          {autoNextCountdown !== null && nextUpTarget && (
+            <div className="cine-upnext-countdown" role="dialog" aria-label="Up Next Countdown">
+              <div className="cine-upnext-countdown-meta">
+                <span className="cine-upnext-eyebrow">UP NEXT IN {autoNextCountdown}S</span>
+                <h4>
+                  S{nextUpTarget.season} · E{nextUpTarget.episode} — {nextUpTarget.title}
+                </h4>
+              </div>
+              <div className="cine-upnext-countdown-actions">
+                <button
+                  type="button"
+                  className="cine-upnext-play-btn"
+                  onClick={handlePlayNextUp}
+                >
+                  <Play size={14} fill="currentColor" />
+                  <span>Play Now</span>
+                </button>
+                <button
+                  type="button"
+                  className="cine-upnext-cancel-btn"
+                  onClick={() => setAutoNextCountdown(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          <iframe
+            key={`${activeServer.id}-${activeServer.id === "legacy" ? legacySubServer.id : activeServer.id === "quantum" ? quantumSubServer.id : activeServer.id === "animeembed" ? `${animeEmbedSubServer.id}-${anilistId}` : ""}-${reloadKey}-${tmdbId}-${isTv ? `${currSeason}-${currEpisode}` : "movie"}`}
+            ref={iframeRef}
+            className="cine-stream-iframe"
+            src={embedUrl}
+            title={`Cinema Stream - ${activeServer.name} (${media?.title || "Movie"})`}
+            allow="autoplay *; encrypted-media *; picture-in-picture *; presentation *; fullscreen *; display-capture *; accelerometer *; gyroscope *"
+            allowFullScreen={true}
+            webkitallowfullscreen="true"
+            mozallowfullscreen="true"
+            referrerPolicy="origin-when-cross-origin"
+          />
+        </div>
+
+        {/* QUIET FLOATING BACK / CLOSE BUTTON */}
+        {onClose && !drawerOpen && (
+          <button
+            type="button"
+            className="cine-theater-back-btn"
+            onClick={onClose}
+            aria-label="Close video player"
+            title="Exit player"
           >
-            {/* DRAG & DROP HUD INDICATOR */}
-            {isDraggingFile && (
-              <div className="cine-drag-drop-hud">
-                <Upload size={44} className="drag-icon-pulse" />
-                <h4>Drop Subtitle File (.srt / .vtt) Here</h4>
-                <p>Will load and synchronize over your stream immediately</p>
-              </div>
-            )}
+            <ArrowLeft size={20} strokeWidth={2} />
+          </button>
+        )}
 
-            {/* CINEMATIC SUBTITLE TEXT OVERLAY (NO BACKGROUND BY DEFAULT) */}
-            {subEnabled && activeSubtitleText && (
-              <div className={`cine-custom-subtitles-overlay size-${subSize} pos-${subPosition}`}>
-                <div className={`cine-sub-pill bg-${subBg}`}>
-                  {activeSubtitleText.split("\n").map((line, idx) => (
-                    <span
-                      key={idx}
-                      className="cine-sub-line"
-                      style={{ color: subColor }}
-                    >
-                      {line}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+        {/* RIGHT-EDGE FLOATING DRAWER HANDLE */}
+        {!drawerOpen && (
+          <button
+            type="button"
+            className="cine-edge-toggle"
+            onClick={handleOpenDrawer}
+            aria-label="Open player panel, servers, and recommendations"
+            aria-expanded={drawerOpen}
+            title="Servers, episodes & more like this"
+          >
+            <span className="cine-edge-toggle-chevron" aria-hidden="true">
+              <ChevronLeft size={14} strokeWidth={2.5} />
+            </span>
+            <span className="cine-edge-toggle-label">{handleLabel}</span>
+            <span className="cine-edge-toggle-accent" aria-hidden="true" />
+          </button>
+        )}
 
-            {/* AUTO-NEXT EPISODE COUNTDOWN OVERLAY */}
-            {autoNextCountdown !== null && nextUpTarget && (
-              <div className="cine-upnext-countdown" role="dialog" aria-label="Up Next Countdown">
-                <div className="cine-upnext-countdown-meta">
-                  <span className="cine-upnext-eyebrow">UP NEXT IN {autoNextCountdown}S</span>
-                  <h4>
-                    S{nextUpTarget.season} · E{nextUpTarget.episode} — {nextUpTarget.title}
-                  </h4>
-                </div>
-                <div className="cine-upnext-countdown-actions">
-                  <button
-                    type="button"
-                    className="cine-upnext-play-btn"
-                    onClick={handlePlayNextUp}
-                  >
-                    <Play size={14} fill="currentColor" />
-                    <span>Play Now</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="cine-upnext-cancel-btn"
-                    onClick={() => setAutoNextCountdown(null)}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
+        {/* CLICK-OUTSIDE BACKDROP OVER BLURRED MOVIE */}
+        {drawerOpen && (
+          <div
+            className="cine-drawer-backdrop"
+            onClick={handleCloseDrawer}
+            aria-hidden="true"
+          />
+        )}
 
-            <iframe
-              key={`${activeServer.id}-${activeServer.id === "legacy" ? legacySubServer.id : activeServer.id === "quantum" ? quantumSubServer.id : activeServer.id === "animeembed" ? `${animeEmbedSubServer.id}-${anilistId}` : ""}-${reloadKey}-${tmdbId}-${isTv ? `${currSeason}-${currEpisode}` : "movie"}`}
-              ref={iframeRef}
-              className="cine-stream-iframe"
-              src={embedUrl}
-              title={`Cinema Stream - ${activeServer.name} (${media?.title || "Movie"})`}
-              allow="autoplay *; encrypted-media *; picture-in-picture *; presentation *; fullscreen *; display-capture *; accelerometer *; gyroscope *"
-              allowFullScreen={true}
-              webkitallowfullscreen="true"
-              mozallowfullscreen="true"
-              referrerPolicy="origin-when-cross-origin"
-            />
+        {/* SLIDE-OVER RIGHT GLASS DRAWER */}
+        <aside
+          className={`cine-drawer ${drawerOpen ? "open" : ""}`}
+          role="dialog"
+          aria-modal={drawerOpen ? "true" : undefined}
+          aria-hidden={!drawerOpen}
+          aria-label="Player controls, servers, and recommendations"
+        >
+          {/* TOP BAR: SERVER DROPDOWN TRIGGER + CLOSE */}
+          <div className="cine-drawer-topbar">
+            <button
+              type="button"
+              className={`cine-drawer-server-trigger ${serverDropdownOpen ? "is-open" : ""}`}
+              onClick={() => setServerDropdownOpen((prev) => !prev)}
+              aria-expanded={serverDropdownOpen}
+              aria-haspopup="listbox"
+              aria-label={`Select server, currently Server ${activeServerIndex + 1}`}
+            >
+              <span className="cine-drawer-server-label">SERVER</span>
+              <span className="cine-drawer-server-current">
+                <span>Server {activeServerIndex + 1}</span>
+                <ChevronDown
+                  size={16}
+                  className={`cine-drawer-server-caret ${serverDropdownOpen ? "rotated" : ""}`}
+                  aria-hidden="true"
+                />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="cine-drawer-close-btn"
+              onClick={handleCloseDrawer}
+              aria-label="Close side panel"
+            >
+              <X size={19} strokeWidth={1.9} />
+            </button>
           </div>
 
-          {/* PLAYBACK QUICK BAR: EPISODE PROGRESS, START OVER & AUTOMATIC NEXT-EPISODE */}
-          <div className="cine-upnext-bar" role="region" aria-label="Playback controls">
-            <div className="cine-upnext-bar-info">
-              {isTv ? (
-                <>
-                  <span className="cine-upnext-pill">
-                    S{currSeason}:E{currEpisode}
-                  </span>
-                  <span className="cine-upnext-ep-title">{currentEpTitle}</span>
-                </>
+          {/* COLLAPSIBLE 4-PER-PAGE SERVER DROPDOWN */}
+          {serverDropdownOpen && (
+            <div className="cine-drawer-server-dropdown" role="listbox" aria-label="Streaming servers">
+              <div className="cine-drawer-server-list">
+                {STREAM_SERVERS.slice(
+                  serverPage * SERVERS_PER_PAGE,
+                  (serverPage + 1) * SERVERS_PER_PAGE
+                ).map((server, index) => {
+                  const globalIndex = serverPage * SERVERS_PER_PAGE + index;
+                  const isActive = server.id === activeServer.id;
+                  const serverNum = String(globalIndex + 1).padStart(2, "0");
+                  return (
+                    <div
+                      key={server.id}
+                      className={`cine-drawer-server-item ${isActive ? "active" : ""}`}
+                      onClick={() => handleSelectServer(server)}
+                      role="option"
+                      aria-selected={isActive}
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          handleSelectServer(server);
+                        }
+                      }}
+                    >
+                      <div className="cine-drawer-server-item-row">
+                        <div className="cine-drawer-server-item-left">
+                          <span className="cine-server-num">{serverNum}</span>
+                          <div className="cine-server-card-info">
+                            <span className="cine-server-name">Server {globalIndex + 1}</span>
+                            <span className="cine-server-quality">{server.quality}</span>
+                          </div>
+                        </div>
+
+                        <div className="cine-server-card-right">
+                          {isActive ? (
+                            <div className="cine-server-active-indicator">
+                              <span className="cine-pulse-dot" />
+                              <span className="cine-active-label">Active</span>
+                            </div>
+                          ) : (
+                            <span className="cine-server-badge">{server.badge || "Mirror"}</span>
+                          )}
+                        </div>
+                      </div>
+
+                      {server.id === "animeembed" && isActive && (
+                        <div
+                          className="cine-server-subtracks"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            className={`cine-subtrack-chip ${animeEmbedSubServer.id === "sub" ? "active" : ""}`}
+                            onClick={() => {
+                              const subSub = ANIMEEMBED_SUB_SERVERS[0];
+                              setAnimeEmbedSubServer(subSub);
+                              try { localStorage.setItem(STORAGE_KEYS.ANIME_SUB, subSub.id); } catch {}
+                              setReloadKey((prev) => prev + 1);
+                            }}
+                          >
+                            Sub
+                          </button>
+                          <button
+                            type="button"
+                            className={`cine-subtrack-chip ${animeEmbedSubServer.id === "dub" ? "active" : ""}`}
+                            onClick={() => {
+                              const dubSub = ANIMEEMBED_SUB_SERVERS[1];
+                              setAnimeEmbedSubServer(dubSub);
+                              try { localStorage.setItem(STORAGE_KEYS.ANIME_SUB, dubSub.id); } catch {}
+                              setReloadKey((prev) => prev + 1);
+                            }}
+                          >
+                            Dub
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="cine-drawer-server-pager">
+                <span className="cine-drawer-page-info">
+                  Servers {serverPage * SERVERS_PER_PAGE + 1}–{Math.min((serverPage + 1) * SERVERS_PER_PAGE, STREAM_SERVERS.length)} of {STREAM_SERVERS.length}
+                </span>
+                <div className="cine-drawer-pager-btns">
+                  <button
+                    type="button"
+                    className="cine-drawer-page-btn"
+                    onClick={() => setServerPage((p) => Math.max(0, p - 1))}
+                    disabled={serverPage === 0}
+                    aria-label="Previous 4 servers"
+                  >
+                    <ChevronLeft size={14} />
+                    <span>Prev</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="cine-drawer-page-btn primary"
+                    onClick={() => setServerPage((p) => Math.min(totalServerPages - 1, p + 1))}
+                    disabled={(serverPage + 1) * SERVERS_PER_PAGE >= STREAM_SERVERS.length}
+                    aria-label="Next 4 servers"
+                  >
+                    <span>Next</span>
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SCROLLABLE DRAWER BODY */}
+          <div className="cine-drawer-scroll">
+            {/* ACTIVE TITLE BACKDROP CARD */}
+            <div className="cine-drawer-media-card">
+              {drawerPreviewImg ? (
+                <img
+                  src={drawerPreviewImg}
+                  alt={media?.title || "Now Playing"}
+                  className="cine-drawer-media-img"
+                />
               ) : (
-                <>
-                  <span className="cine-upnext-pill">NOW PLAYING</span>
-                  <span className="cine-upnext-ep-title">{media?.title || "Movie"}</span>
-                </>
+                <div className="cine-drawer-media-fallback">
+                  <Film size={30} />
+                </div>
               )}
+              <div className="cine-drawer-media-scrim" aria-hidden="true" />
+
+              <div className="cine-drawer-media-badge">
+                {isTv ? (
+                  <span>S{currSeason}:E{currEpisode}</span>
+                ) : mediaRating > 0 ? (
+                  <>
+                    <Star size={12} fill="#ef4444" color="#ef4444" aria-hidden="true" />
+                    <span>{mediaRating.toFixed(1)}</span>
+                  </>
+                ) : (
+                  <>
+                    <Server size={11} aria-hidden="true" />
+                    <span>{STREAM_SERVERS.length}</span>
+                  </>
+                )}
+              </div>
+
+              <div className="cine-drawer-media-meta">
+                <h2 className="cine-drawer-media-title">{media?.title || "Now Playing"}</h2>
+                {(isTv || mediaYear) && (
+                  <p className="cine-drawer-media-sub">
+                    {isTv ? currentEpTitle : mediaYear}
+                  </p>
+                )}
+              </div>
             </div>
 
-            <div className="cine-upnext-bar-actions">
+            {/* QUICK PLAYBACK ACTIONS */}
+            <div className="cine-drawer-controls" role="group" aria-label="Playback actions">
               <button
                 type="button"
-                className="cine-player-control-btn"
+                className="cine-drawer-ctrl-btn"
                 onClick={handleStartOverPlayer}
                 title="Restart from 0:00"
               >
-                <RotateCcw size={13} aria-hidden="true" />
+                <RotateCcw size={14} aria-hidden="true" />
                 <span>Start Over</span>
               </button>
-
-              {isTv && nextUpTarget && (
-                <>
-                  <button
-                    type="button"
-                    className={`cine-player-control-btn ${autoNextEnabled ? "is-active" : ""}`}
-                    onClick={handleToggleAutoNext}
-                    aria-pressed={autoNextEnabled}
-                    title="Toggle automatic next-episode countdown"
-                  >
-                    <Zap size={13} aria-hidden="true" />
-                    <span>Auto-Next: {autoNextEnabled ? "On" : "Off"}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="cine-upnext-bar-btn"
-                    onClick={handlePlayNextUp}
-                    title={`Play S${nextUpTarget.season}:E${nextUpTarget.episode}`}
-                  >
-                    <SkipForward size={14} aria-hidden="true" />
-                    <span>Next S{nextUpTarget.season}:E{nextUpTarget.episode}</span>
-                  </button>
-                </>
+              <button
+                type="button"
+                className="cine-drawer-ctrl-btn"
+                onClick={handleReload}
+                title="Reload current stream"
+              >
+                <RefreshCw size={14} aria-hidden="true" />
+                <span>Reload</span>
+              </button>
+              <button
+                type="button"
+                className="cine-drawer-ctrl-btn"
+                onClick={handleSubtitleButtonClick}
+                title="Subtitles & audio settings"
+              >
+                <Captions size={14} aria-hidden="true" />
+                <span>Subtitles</span>
+              </button>
+              <button
+                type="button"
+                className="cine-drawer-ctrl-btn"
+                onClick={handleFullscreen}
+                title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+              >
+                {isFullscreen ? (
+                  <Minimize2 size={14} aria-hidden="true" />
+                ) : (
+                  <Maximize2 size={14} aria-hidden="true" />
+                )}
+                <span>{isFullscreen ? "Windowed" : "Fullscreen"}</span>
+              </button>
+              {onClose && (
+                <button
+                  type="button"
+                  className="cine-drawer-ctrl-btn is-exit"
+                  onClick={onClose}
+                  title="Close player"
+                >
+                  <ArrowLeft size={14} aria-hidden="true" />
+                  <span>Exit</span>
+                </button>
               )}
             </div>
-          </div>
-        </div>
 
-        {/* RIGHT-SIDE SERVER BOX */}
-        <aside className="cine-server-sidebox" aria-label="Available Streaming Servers">
-          <div className="cine-sidebox-header">
-            <div className="cine-sidebox-title-wrap">
-              <Server size={14} className="cine-sidebox-icon" />
-              <span className="cine-sidebox-title">Servers</span>
-            </div>
-            <span className="cine-sidebox-count">{STREAM_SERVERS.length} Online</span>
-          </div>
-
-          <div className="cine-sidebox-list" role="tablist">
-            {STREAM_SERVERS.slice(serverPage * 8, (serverPage + 1) * 8).map((server, index) => {
-              const globalIndex = serverPage * 8 + index;
-              const isActive = server.id === activeServer.id;
-              const serverNum = String(globalIndex + 1).padStart(2, "0");
-              return (
-                <div
-                  key={server.id}
-                  className={`cine-server-card ${isActive ? "active" : ""}`}
-                  onClick={() => handleSelectServer(server)}
-                  role="tab"
-                  aria-selected={isActive}
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleSelectServer(server);
-                    }
-                  }}
+            {/* TV AUTO-NEXT & NEXT EPISODE BAR */}
+            {isTv && nextUpTarget && (
+              <div className="cine-drawer-tv-actions">
+                <button
+                  type="button"
+                  className={`cine-drawer-ctrl-btn ${autoNextEnabled ? "is-active" : ""}`}
+                  onClick={handleToggleAutoNext}
+                  aria-pressed={autoNextEnabled}
                 >
-                  <div className="cine-server-card-main">
-                    <div className="cine-server-card-left">
-                      <span className="cine-server-num">{serverNum}</span>
-                      <div className="cine-server-card-info">
-                        <span className="cine-server-name">Server {globalIndex + 1}</span>
-                        <span className="cine-server-quality">{server.quality}</span>
-                      </div>
-                    </div>
-
-                    <div className="cine-server-card-right">
-                      {isActive ? (
-                        <div className="cine-server-active-indicator">
-                          <span className="cine-pulse-dot" />
-                          <span className="cine-active-label">Active</span>
-                        </div>
-                      ) : (
-                        <span className="cine-server-badge">{server.badge || "Mirror"}</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* If AnimeEmbed Server (Server 3), provide quick Sub / Dub switches */}
-                  {server.id === "animeembed" && isActive && (
-                    <div
-                      className="cine-server-subtracks"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <button
-                        type="button"
-                        className={`cine-subtrack-chip ${animeEmbedSubServer.id === "sub" ? "active" : ""}`}
-                        onClick={() => {
-                          const subSub = ANIMEEMBED_SUB_SERVERS[0];
-                          setAnimeEmbedSubServer(subSub);
-                          try { localStorage.setItem(STORAGE_KEYS.ANIME_SUB, subSub.id); } catch {}
-                          setReloadKey((prev) => prev + 1);
-                        }}
-                      >
-                        Sub
-                      </button>
-                      <button
-                        type="button"
-                        className={`cine-subtrack-chip ${animeEmbedSubServer.id === "dub" ? "active" : ""}`}
-                        onClick={() => {
-                          const dubSub = ANIMEEMBED_SUB_SERVERS[1];
-                          setAnimeEmbedSubServer(dubSub);
-                          try { localStorage.setItem(STORAGE_KEYS.ANIME_SUB, dubSub.id); } catch {}
-                          setReloadKey((prev) => prev + 1);
-                        }}
-                      >
-                        Dub
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="cine-sidebox-footer">
-            <div className="cine-sidebox-pager">
-              <span className="cine-sidebox-page-info">
-                Servers {serverPage * 8 + 1}–{Math.min((serverPage + 1) * 8, STREAM_SERVERS.length)} of {STREAM_SERVERS.length}
-              </span>
-              <div className="cine-sidebox-pager-btns">
-                {serverPage > 0 && (
-                  <button
-                    type="button"
-                    className="cine-sidebox-page-btn"
-                    onClick={() => setServerPage((p) => Math.max(0, p - 1))}
-                    aria-label="Previous 8 servers"
-                  >
-                    <ChevronLeft size={14} />
-                    <span>Prev 8</span>
-                  </button>
-                )}
-                {(serverPage + 1) * 8 < STREAM_SERVERS.length && (
-                  <button
-                    type="button"
-                    className="cine-sidebox-page-btn primary"
-                    onClick={() => setServerPage((p) => p + 1)}
-                    aria-label="Next 8 servers"
-                  >
-                    <span>Next 8</span>
-                    <ChevronRight size={14} />
-                  </button>
-                )}
+                  <Zap size={13} aria-hidden="true" />
+                  <span>Auto-Next: {autoNextEnabled ? "On" : "Off"}</span>
+                </button>
+                <button
+                  type="button"
+                  className="cine-drawer-next-btn"
+                  onClick={handlePlayNextUp}
+                >
+                  <SkipForward size={14} aria-hidden="true" />
+                  <span>Next S{nextUpTarget.season}:E{nextUpTarget.episode}</span>
+                </button>
               </div>
-            </div>
+            )}
+
+            {/* TV SEASONS & EPISODES PICKER */}
+            {isTv && (
+              <section className="cine-drawer-section" aria-label="Seasons and episodes">
+                <div className="cine-drawer-section-head">
+                  <span className="cine-drawer-eyebrow">
+                    <Tv size={12} aria-hidden="true" />
+                    EPISODES
+                  </span>
+                  <span className="cine-drawer-count">
+                    {currentSeasonObj?.name || `Season ${currSeason}`}
+                  </span>
+                </div>
+
+                {seasonList.length > 1 && (
+                  <div className="cine-drawer-seasons-row" role="tablist" aria-label="Select season">
+                    {seasonList.map((s) => {
+                      const isActive = Number(s.season_number) === Number(currSeason);
+                      return (
+                        <button
+                          key={s.id || s.season_number}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          onClick={() => handleSeasonSelect(s.season_number)}
+                          className={`cine-drawer-season-pill ${isActive ? "active" : ""}`}
+                        >
+                          {s.name || `S${s.season_number}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="cine-drawer-ep-list">
+                  {episodeList.map((ep) => {
+                    const epNum = Number(ep.episodeNumber ?? ep.episode_number ?? 1);
+                    const isCurrent = epNum === Number(currEpisode);
+                    const stillUrl = ep.still || ep.still_path || drawerPreviewImg;
+                    return (
+                      <button
+                        key={ep.id || `drawer-ep-${epNum}`}
+                        type="button"
+                        className={`cine-drawer-ep-row ${isCurrent ? "active" : ""}`}
+                        onClick={() => handleEpisodeSelect(epNum)}
+                      >
+                        <div className="cine-drawer-ep-thumb">
+                          {stillUrl ? (
+                            <img src={stillUrl} alt="" loading="lazy" />
+                          ) : (
+                            <Film size={16} />
+                          )}
+                          {isCurrent && <span className="cine-drawer-ep-playing">PLAYING</span>}
+                        </div>
+                        <div className="cine-drawer-ep-info">
+                          <span className="cine-drawer-ep-title">
+                            {epNum}. {ep.name || `Episode ${epNum}`}
+                          </span>
+                          <span className="cine-drawer-ep-meta">
+                            EP {String(epNum).padStart(2, "0")}
+                            {ep.runtime > 0 ? ` · ${ep.runtime}m` : ""}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* MORE LIKE THIS */}
+            {drawerRecommendations.length > 0 && (
+              <section className="cine-drawer-section" aria-label="More like this">
+                <div className="cine-drawer-section-head">
+                  <span className="cine-drawer-eyebrow">MORE LIKE THIS</span>
+                  <span className="cine-drawer-count">{drawerRecommendations.length} picks</span>
+                </div>
+
+                <div className="cine-drawer-recs-grid">
+                  {drawerRecommendations.map((item) => {
+                    const itemBackdrop = resolveMediaImage(item.backdrop || item.backdrop_path, "");
+                    const itemPoster = resolveMediaImage(item.poster || item.poster_path, "");
+                    const itemImg = itemBackdrop || itemPoster;
+                    const itemYear =
+                      item.year ||
+                      (item.release_date ? String(item.release_date).slice(0, 4) : "") ||
+                      (item.first_air_date ? String(item.first_air_date).slice(0, 4) : "");
+                    const itemRating = Number(item.rating ?? item.vote_average ?? 0);
+                    return (
+                      <button
+                        key={item.id || item.tmdbId}
+                        type="button"
+                        className="cine-drawer-rec-card"
+                        onClick={() => {
+                          onSelectRecommendation?.(item);
+                          handleCloseDrawer();
+                        }}
+                      >
+                        <div className="cine-drawer-rec-thumb">
+                          {itemImg ? (
+                            <img
+                              src={itemImg}
+                              alt={item.title || item.name || ""}
+                              loading="lazy"
+                              onError={(e) => {
+                                if (itemPoster && e.currentTarget.src !== itemPoster) {
+                                  e.currentTarget.src = itemPoster;
+                                } else {
+                                  e.currentTarget.style.display = "none";
+                                }
+                              }}
+                            />
+                          ) : (
+                            <div className="cine-drawer-media-fallback">
+                              <Film size={20} />
+                            </div>
+                          )}
+                          <span className="cine-drawer-rec-play" aria-hidden="true">
+                            <Play size={14} fill="#ffffff" />
+                          </span>
+                        </div>
+                        <div className="cine-drawer-rec-meta">
+                          <span className="cine-drawer-rec-title">{item.title || item.name}</span>
+                          <span className="cine-drawer-rec-sub">
+                            {itemYear || (item.mediaType === "tv" || item.isTV ? "Series" : "Movie")}
+                            {itemRating > 0 ? ` · ★ ${itemRating.toFixed(1)}` : ""}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
           </div>
         </aside>
       </div>
-
-      {/* SERIES EPISODES & SEASONS NAVIGATION CONTAINER (BEFORE MORE LIKE THIS) */}
-      {isTv && (
-        <section className="cine-series-nav-container">
-          <div className="cine-series-nav-header">
-            <div className="cine-series-nav-title-group">
-              <span className="cine-series-nav-eyebrow">
-                <Tv size={14} /> Series Episodes
-              </span>
-              <h3 className="cine-series-nav-title">
-                {media?.title || "Series"} · {currentSeasonObj?.name || `Season ${currSeason}`}
-              </h3>
-            </div>
-
-            {/* BUTTONS TO SELECT SEASON */}
-            <div className="cine-season-buttons-row" role="tablist" aria-label="Select Season">
-              {seasonList.map((s) => {
-                const isActive = Number(s.season_number) === Number(currSeason);
-                return (
-                  <button
-                    key={s.id || s.season_number}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => handleSeasonSelect(s.season_number)}
-                    className={`cine-season-pill-btn ${isActive ? "active" : ""}`}
-                  >
-                    <span>{s.name || `Season ${s.season_number}`}</span>
-                    {s.episode_count ? <span className="season-ep-count">({s.episode_count})</span> : null}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* EPISODE CARDS GRID */}
-          <div className="cine-episodes-cards-grid">
-            {episodeList.map((ep) => {
-              const epNum = Number(ep.episodeNumber ?? ep.episode_number ?? 1);
-              const isCurrent = epNum === Number(currEpisode);
-              const stillUrl = ep.still || ep.still_path || media?.backdrop || media?.poster;
-              return (
-                <article
-                  key={ep.id || `ep-player-${epNum}`}
-                  className={`cine-player-episode-card ${isCurrent ? "active-episode" : ""}`}
-                  onClick={() => handleEpisodeSelect(epNum)}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Play Episode ${epNum}: ${ep.name || `Episode ${epNum}`}`}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleEpisodeSelect(epNum);
-                    }
-                  }}
-                >
-                  <div className="cine-ep-thumb-wrap">
-                    {stillUrl ? (
-                      <img
-                        src={stillUrl}
-                        alt={ep.name || `Episode ${epNum}`}
-                        loading="lazy"
-                        onError={(e) => {
-                          e.currentTarget.src = media?.poster || "";
-                        }}
-                      />
-                    ) : (
-                      <div className="cine-ep-thumb-fallback">
-                        <Film size={26} />
-                      </div>
-                    )}
-                    <div className="cine-ep-play-overlay">
-                      <Play size={22} fill="#ffffff" />
-                    </div>
-                    <span className="cine-ep-num-badge">
-                      EP {String(epNum).padStart(2, "0")}
-                    </span>
-                    {isCurrent && (
-                      <span className="cine-ep-now-playing-badge">NOW PLAYING</span>
-                    )}
-                  </div>
-
-                  <div className="cine-ep-details">
-                    <div className="cine-ep-title-row">
-                      <h4 className="cine-ep-title">
-                        {epNum}. {ep.name || `Episode ${epNum}`}
-                      </h4>
-                      {ep.runtime > 0 && (
-                        <span className="cine-ep-runtime">
-                          <Clock size={12} />
-                          {ep.runtime}m
-                        </span>
-                      )}
-                    </div>
-                    <p className="cine-ep-overview">
-                      {ep.overview || "No episode summary available."}
-                    </p>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      )}
 
       {/* AUDIO & SUBTITLES HELPER MODAL */}
       {showAudioSubModal && (
