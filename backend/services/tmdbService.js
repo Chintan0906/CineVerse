@@ -727,25 +727,330 @@ async function getMovieDetails(id) {
   }
 }
 
-// Fetch recommendations/similar titles for "Because You Watched"
+const FRANCHISE_ROOT_PATTERNS = [
+  { regex: /\bspider[\s-]*man\b|\bspider[\s-]*verse\b/i, query: "Spider-Man", tokens: ["spider"] },
+  { regex: /\bbatman\b|\bdark knight\b/i, query: "Batman", tokens: ["batman", "dark knight"] },
+  { regex: /\bsuperman\b|\bman of steel\b/i, query: "Superman", tokens: ["superman", "man of steel"] },
+  { regex: /\biron[\s-]*man\b/i, query: "Iron Man", tokens: ["iron man"] },
+  { regex: /\bcaptain america\b/i, query: "Captain America", tokens: ["captain america"] },
+  { regex: /\bavengers\b/i, query: "Avengers", tokens: ["avengers"] },
+  { regex: /\bx[\s-]*men\b/i, query: "X-Men", tokens: ["x men", "x-men"] },
+  { regex: /\bdeadpool\b/i, query: "Deadpool", tokens: ["deadpool"] },
+  { regex: /\bwolverine\b/i, query: "Wolverine", tokens: ["wolverine", "logan"] },
+  { regex: /\bvenom\b/i, query: "Venom", tokens: ["venom"] },
+  { regex: /\bthor\b/i, query: "Thor", tokens: ["thor"] },
+  { regex: /\bguardians of the galaxy\b/i, query: "Guardians of the Galaxy", tokens: ["guardians of the galaxy"] },
+  { regex: /\bblack panther\b/i, query: "Black Panther", tokens: ["black panther"] },
+  { regex: /\bdoctor strange\b/i, query: "Doctor Strange", tokens: ["doctor strange"] },
+  { regex: /\bant[\s-]*man\b/i, query: "Ant-Man", tokens: ["ant man", "ant-man"] },
+  { regex: /\bfantastic four\b/i, query: "Fantastic Four", tokens: ["fantastic four"] },
+  { regex: /\bharry potter\b|\bfantastic beasts\b/i, query: "Harry Potter", tokens: ["harry potter", "fantastic beasts"] },
+  { regex: /\bstar wars\b/i, query: "Star Wars", tokens: ["star wars"] },
+  { regex: /\blord of the rings\b|\bthe hobbit\b/i, query: "Lord of the Rings", tokens: ["lord of the rings", "hobbit"] },
+  { regex: /\btransformers\b/i, query: "Transformers", tokens: ["transformers"] },
+  { regex: /\bfast (?:&|and) furious\b|\bfast x\b|\b2 fast 2 furious\b|\bthe fast and the furious\b/i, query: "Fast & Furious", tokens: ["fast", "furious"] },
+  { regex: /\bjurassic (?:park|world)\b/i, query: "Jurassic", tokens: ["jurassic"] },
+  { regex: /\bmission:?\s*impossible\b/i, query: "Mission: Impossible", tokens: ["mission impossible"] },
+  { regex: /\bjohn wick\b/i, query: "John Wick", tokens: ["john wick"] },
+  { regex: /\bthe matrix\b|\bmatrix\b/i, query: "The Matrix", tokens: ["matrix"] },
+  { regex: /\bterminator\b/i, query: "Terminator", tokens: ["terminator"] },
+  { regex: /\bpirates of the caribbean\b/i, query: "Pirates of the Caribbean", tokens: ["pirates of the caribbean"] },
+  { regex: /\bplanet of the apes\b/i, query: "Planet of the Apes", tokens: ["planet of the apes"] },
+  { regex: /\bindiana jones\b/i, query: "Indiana Jones", tokens: ["indiana jones"] },
+  { regex: /\bmad max\b|\bfuriosa\b/i, query: "Mad Max", tokens: ["mad max", "furiosa"] },
+  { regex: /\bdune\b/i, query: "Dune", tokens: ["dune"] },
+  { regex: /\bavatar\b/i, query: "Avatar", tokens: ["avatar"] },
+  { regex: /\btoy story\b/i, query: "Toy Story", tokens: ["toy story"] },
+  { regex: /\bshrek\b/i, query: "Shrek", tokens: ["shrek"] },
+  { regex: /\bdespicable me\b|\bminions\b/i, query: "Despicable Me", tokens: ["despicable me", "minions"] },
+  { regex: /\bkung fu panda\b/i, query: "Kung Fu Panda", tokens: ["kung fu panda"] },
+  { regex: /\bhow to train your dragon\b/i, query: "How to Train Your Dragon", tokens: ["how to train your dragon"] },
+  { regex: /\bhunger games\b/i, query: "The Hunger Games", tokens: ["hunger games"] },
+  { regex: /\bmaze runner\b/i, query: "Maze Runner", tokens: ["maze runner"] },
+  { regex: /\bconjuring\b|\bannabelle\b|\bthe nun\b/i, query: "The Conjuring", tokens: ["conjuring", "annabelle"] },
+  { regex: /\bghostbusters\b/i, query: "Ghostbusters", tokens: ["ghostbusters"] },
+  { regex: /\bmen in black\b/i, query: "Men in Black", tokens: ["men in black"] },
+  { regex: /\bback to the future\b/i, query: "Back to the Future", tokens: ["back to the future"] },
+  { regex: /\btop gun\b/i, query: "Top Gun", tokens: ["top gun"] },
+  { regex: /\bgladiator\b/i, query: "Gladiator", tokens: ["gladiator"] },
+  { regex: /\binside out\b/i, query: "Inside Out", tokens: ["inside out"] },
+  { regex: /\bfrozen\b/i, query: "Frozen", tokens: ["frozen"] },
+  { regex: /\bthe incredibles\b|\bincredibles\b/i, query: "The Incredibles", tokens: ["incredibles"] },
+  { regex: /\bgodzilla\b/i, query: "Godzilla", tokens: ["godzilla"] },
+  { regex: /\bbreaking bad\b|\bbetter call saul\b/i, query: "Breaking Bad", tokens: ["breaking bad", "better call saul"] },
+  { regex: /\bgame of thrones\b|\bhouse of the dragon\b/i, query: "Game of Thrones", tokens: ["game of thrones", "house of the dragon"] },
+  { regex: /\bthe walking dead\b/i, query: "The Walking Dead", tokens: ["walking dead"] },
+  { regex: /\bstranger things\b/i, query: "Stranger Things", tokens: ["stranger things"] },
+  { regex: /\bpeaky blinders\b/i, query: "Peaky Blinders", tokens: ["peaky blinders"] },
+  { regex: /\bdragon ball\b/i, query: "Dragon Ball", tokens: ["dragon ball"] },
+  { regex: /\bnaruto\b/i, query: "Naruto", tokens: ["naruto"] },
+  { regex: /\bone piece\b/i, query: "One Piece", tokens: ["one piece"] },
+  { regex: /\battack on titan\b/i, query: "Attack on Titan", tokens: ["attack on titan"] },
+  { regex: /\bdemon slayer\b/i, query: "Demon Slayer", tokens: ["demon slayer"] },
+  { regex: /\bjujutsu kaisen\b/i, query: "Jujutsu Kaisen", tokens: ["jujutsu kaisen"] },
+  { regex: /\bjames bond\b/i, query: "James Bond", tokens: ["james bond", "007"] },
+  { regex: /\bcreed\b|\brocky\b/i, query: "Creed", tokens: ["creed", "rocky"] },
+  { regex: /\bsonic the hedgehog\b/i, query: "Sonic the Hedgehog", tokens: ["sonic the hedgehog"] },
+  { regex: /\bscream\b/i, query: "Scream", tokens: ["scream"] },
+  { regex: /\bdead space\b/i, query: "Dead Space", tokens: ["dead space"] },
+  { regex: /\bwicked\b/i, query: "Wicked", tokens: ["wicked"] },
+  { regex: /\bpaddington\b/i, query: "Paddington", tokens: ["paddington"] },
+  { regex: /\bknives out\b|\bglass onion\b/i, query: "Knives Out", tokens: ["knives out", "glass onion"] },
+  { regex: /\bnow you see me\b/i, query: "Now You See Me", tokens: ["now you see me"] },
+  { regex: /\bthe equalize?r\b/i, query: "The Equalizer", tokens: ["equalizer"] },
+  { regex: /\btaken\b/i, query: "Taken", tokens: ["taken"] },
+  { regex: /\bdead\s*pool\b/i, query: "Deadpool", tokens: ["deadpool"] },
+];
+
+const GENERIC_FRANCHISE_WORDS = new Set([
+  "the", "a", "an", "love", "life", "dark", "star", "wars", "last", "lost",
+  "dead", "home", "man", "men", "woman", "girl", "boy", "king", "queen",
+  "time", "night", "day", "black", "white", "blue", "red", "american",
+  "little", "big", "new", "old", "first", "one", "two", "my", "our", "bad",
+  "good", "world", "city", "house", "room", "game", "road", "secret", "fire",
+  "blood", "shadow", "ghost", "dream", "heart", "soul", "fallen", "rising",
+]);
+
+function normalizeFranchiseText(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractFranchiseInfo(title, collectionName) {
+  const combined = `${collectionName || ""} ${title || ""}`.trim();
+  for (const rule of FRANCHISE_ROOT_PATTERNS) {
+    if (rule.regex.test(combined)) {
+      return { query: rule.query, tokens: rule.tokens };
+    }
+  }
+
+  let candidate = String(collectionName || "")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\b(collection|trilogy|anthology|film series|movie series|series|saga|franchise)\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!candidate && title) {
+    const baseFromSubtitle = String(title).split(/\s*[:\-–—]\s*/)[0].trim();
+    if (baseFromSubtitle.length >= 4 && baseFromSubtitle.length < String(title).length) {
+      candidate = baseFromSubtitle;
+    } else {
+      const strippedSequel = String(title)
+        .replace(/\s+(?:part\s+)?(?:ii|iii|iv|v|vi|vii|viii|ix|x|[2-9]|1\d)$/i, "")
+        .trim();
+      if (strippedSequel.length >= 4 && strippedSequel !== String(title).trim()) {
+        candidate = strippedSequel;
+      }
+    }
+  }
+
+  if (!candidate) return null;
+  const cleaned = candidate.replace(/^the\s+/i, "").trim();
+  const normalized = normalizeFranchiseText(cleaned);
+  if (normalized.length < 4 || GENERIC_FRANCHISE_WORDS.has(normalized)) {
+    return null;
+  }
+  return { query: candidate, tokens: [normalized] };
+}
+
+function matchesFranchiseTokens(itemTitle, tokens) {
+  if (!itemTitle || !Array.isArray(tokens) || tokens.length === 0) return false;
+  const normalized = normalizeFranchiseText(itemTitle);
+  const compact = normalized.replace(/\s+/g, "");
+  return tokens.some((tok) => {
+    const normTok = normalizeFranchiseText(tok);
+    const compactTok = normTok.replace(/\s+/g, "");
+    return (
+      (normTok && normalized.includes(normTok)) ||
+      (compactTok.length >= 5 && compact.includes(compactTok))
+    );
+  });
+}
+
+const recommendationsCache = new Map();
+const RECOMMENDATIONS_CACHE_TTL = 15 * 60 * 1000;
+
+// Fetch precise franchise-first + scored similar recommendations for "More Like This"
 async function getMovieRecommendations(id, type = "movie") {
   const isTv = type === "tv";
-  const recPath = isTv ? `/tv/${id}/recommendations` : `/movie/${id}/recommendations`;
-  const simPath = isTv ? `/tv/${id}/similar` : `/movie/${id}/similar`;
+  const cacheKey = `${isTv ? "tv" : "movie"}:${id}`;
+  const cached = recommendationsCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < RECOMMENDATIONS_CACHE_TTL) {
+    return cached.data;
+  }
+
+  const currentIdStr = String(id);
+  const detailsPath = isTv ? `/tv/${id}` : `/movie/${id}`;
 
   try {
-    let response = await tmdbRequest(recPath);
-    let results = response?.results || [];
+    const details = await tmdbRequest(detailsPath, {
+      append_to_response: "recommendations,similar",
+    });
 
-    if (!results.length) {
-      response = await tmdbRequest(simPath);
-      results = response?.results || [];
+    const sourceTitle = details?.title || details?.name || "";
+    const collectionId = details?.belongs_to_collection?.id || null;
+    const collectionName = details?.belongs_to_collection?.name || "";
+    const sourceGenreIds = new Set(
+      Array.isArray(details?.genres) ? details.genres.map((g) => Number(g.id)).filter(Boolean) : []
+    );
+    const sourceIsDoc = sourceGenreIds.has(99);
+    const sourceLang = details?.original_language || "";
+
+    const franchiseInfo = extractFranchiseInfo(sourceTitle, collectionName);
+
+    const [collectionRes, franchiseSearchRes] = await Promise.all([
+      collectionId
+        ? tmdbRequest(`/collection/${collectionId}`).catch(() => null)
+        : Promise.resolve(null),
+      franchiseInfo
+        ? tmdbRequest(isTv ? "/search/tv" : "/search/movie", {
+            query: franchiseInfo.query,
+            include_adult: false,
+          }).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    const seen = new Set([currentIdStr]);
+    const finalResults = [];
+
+    const pushNormalized = (rawItem, meta) => {
+      if (!rawItem || !rawItem.id) return false;
+      const itemId = String(rawItem.id);
+      if (seen.has(itemId)) return false;
+      if (!rawItem.poster_path && !rawItem.backdrop_path) return false;
+      seen.add(itemId);
+      const norm = normalizeMovie(rawItem, { media_type: isTv ? "tv" : "movie" });
+      finalResults.push({
+        ...norm,
+        isFranchise: Boolean(meta.isFranchise),
+        matchReason: meta.matchReason || "Similar",
+        matchTier: meta.tier || 3,
+      });
+      return true;
+    };
+
+    // Tier 1: Exact TMDB Collection (direct sequels / trilogy / saga)
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const isReleased = (item) => {
+      const d = item?.release_date || item?.first_air_date || "";
+      if (!d) return false;
+      return d <= todayIso;
+    };
+
+    const collectionParts = Array.isArray(collectionRes?.parts) ? collectionRes.parts : [];
+    collectionParts
+      .filter((p) => p && String(p.id) !== currentIdStr && (p.poster_path || p.backdrop_path))
+      .sort((a, b) => {
+        const relDiff = Number(isReleased(b)) - Number(isReleased(a));
+        if (relDiff !== 0) return relDiff;
+        const vDiff = (Number(b.vote_count) || 0) - (Number(a.vote_count) || 0);
+        if (Math.abs(vDiff) > 500) return vDiff;
+        return (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
+      })
+      .forEach((p) => pushNormalized(p, { isFranchise: true, matchReason: "Same Franchise", tier: 1 }));
+
+    // Tier 2: Cross-era franchise siblings (e.g. Raimi Spider-Man, Amazing Spider-Man, Spider-Verse)
+    if (franchiseInfo && Array.isArray(franchiseSearchRes?.results)) {
+      const minVotes = isTv ? 20 : 50;
+      const siblings = franchiseSearchRes.results
+        .filter((item) => {
+          if (!item || !item.id || String(item.id) === currentIdStr) return false;
+          if (!item.poster_path) return false;
+          const itemTitle = item.title || item.name || "";
+          if (!matchesFranchiseTokens(itemTitle, franchiseInfo.tokens)) return false;
+          const itemGenres = Array.isArray(item.genre_ids) ? item.genre_ids.map(Number) : [];
+          if (!sourceIsDoc && itemGenres.includes(99)) return false;
+          const hasSharedGenre =
+            sourceGenreIds.size === 0 ||
+            itemGenres.length === 0 ||
+            itemGenres.some((g) => sourceGenreIds.has(g));
+          if (!hasSharedGenre) return false;
+          const votes = Number(item.vote_count) || 0;
+          const pop = Number(item.popularity) || 0;
+          return (votes >= minVotes || pop >= 10) && isReleased(item);
+        })
+        .sort((a, b) => {
+          const vDiff = (Number(b.vote_count) || 0) - (Number(a.vote_count) || 0);
+          if (Math.abs(vDiff) > 500) return vDiff;
+          return (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
+        });
+
+      let addedSiblings = 0;
+      for (const sib of siblings) {
+        if (finalResults.length >= 12 && addedSiblings >= 4) break;
+        if (pushNormalized(sib, { isFranchise: true, matchReason: "Same Franchise", tier: 2 })) {
+          addedSiblings++;
+        }
+      }
     }
 
-    if (results.length > 0) {
-      return results.slice(0, 20).map((m) =>
-        normalizeMovie(m, { media_type: isTv ? "tv" : "movie" })
-      );
+    // Tier 3: Rank-aware scored TMDB /recommendations + /similar
+    const recResults = Array.isArray(details?.recommendations?.results)
+      ? details.recommendations.results
+      : [];
+    const simResults = Array.isArray(details?.similar?.results)
+      ? details.similar.results
+      : [];
+
+    const candidateMap = new Map();
+    recResults.forEach((r, idx) => {
+      if (!r || !r.id || String(r.id) === currentIdStr) return;
+      candidateMap.set(String(r.id), { item: r, inRec: true, recIndex: idx, inSim: false, simIndex: 99 });
+    });
+    simResults.forEach((s, idx) => {
+      if (!s || !s.id || String(s.id) === currentIdStr) return;
+      const existing = candidateMap.get(String(s.id));
+      if (existing) {
+        existing.inSim = true;
+        existing.simIndex = idx;
+      } else {
+        candidateMap.set(String(s.id), { item: s, inRec: false, recIndex: 99, inSim: true, simIndex: idx });
+      }
+    });
+
+    // Promote any franchise-token match from /recommendations or /similar (e.g. Better Call Saul on Breaking Bad)
+    if (franchiseInfo) {
+      for (const entry of candidateMap.values()) {
+        const title = entry.item.title || entry.item.name || "";
+        if (matchesFranchiseTokens(title, franchiseInfo.tokens) && isReleased(entry.item)) {
+          pushNormalized(entry.item, { isFranchise: true, matchReason: "Same Franchise", tier: 2 });
+        }
+      }
+    }
+
+    const scoredCandidates = Array.from(candidateMap.values())
+      .map(({ item, inRec, recIndex, inSim, simIndex }) => {
+        const itemGenres = Array.isArray(item.genre_ids) ? item.genre_ids.map(Number) : [];
+        let score = 0;
+        if (inRec) score += Math.max(22, 52 - recIndex * 1.5);
+        if (inSim) score += Math.max(4, 14 - simIndex * 0.5);
+        if (inRec && inSim) score += 10;
+        const overlapCount = itemGenres.filter((g) => sourceGenreIds.has(g)).length;
+        score += overlapCount * 5;
+        if (sourceLang && item.original_language === sourceLang) score += 4;
+        if (!sourceIsDoc && itemGenres.includes(99)) score -= 25;
+        const votes = Number(item.vote_count) || 0;
+        const avg = Number(item.vote_average) || 0;
+        if (votes >= 500 && avg >= 7.5) score += 9;
+        else if (votes >= 250 && avg >= 7.0) score += 5;
+        if (votes >= 100 && avg < 6.0) score -= 12;
+        if (votes < 25) score -= 20;
+        if (!isReleased(item)) score -= 18;
+        return { item, score, pop: Number(item.popularity) || 0 };
+      })
+      .sort((a, b) => b.score - a.score || b.pop - a.pop);
+
+    for (const { item } of scoredCandidates) {
+      if (finalResults.length >= 20) break;
+      pushNormalized(item, { isFranchise: false, matchReason: "Similar", tier: 3 });
+    }
+
+    if (finalResults.length > 0) {
+      recommendationsCache.set(cacheKey, { ts: Date.now(), data: finalResults });
+      return finalResults;
     }
   } catch (err) {
     console.error("TMDB recommendations error:", err.message);
@@ -754,10 +1059,10 @@ async function getMovieRecommendations(id, type = "movie") {
   // Fallback: match by genres from catalogue
   try {
     const catalogue = await getNetflixCatalogue();
-    const source = (catalogue.allMovies || []).find((m) => String(m.id) === String(id));
+    const source = (catalogue.allMovies || []).find((m) => String(m.id) === currentIdStr);
     const targetGenres = source?.genres || ["Action", "Drama"];
     const related = (catalogue.allMovies || [])
-      .filter((m) => String(m.id) !== String(id))
+      .filter((m) => String(m.id) !== currentIdStr)
       .filter((m) => (m.genres || []).some((g) => targetGenres.includes(g)))
       .sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0))
       .slice(0, 20);

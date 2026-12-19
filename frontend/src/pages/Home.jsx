@@ -893,7 +893,33 @@ function getCleanMovieSynopsis(movie, genres = []) {
     }
     return result.slice(0, 12);
   }, [sortedHistory]);
-  const streamRecommendations = playerMovie
+  const [preciseStreamRecs, setPreciseStreamRecs] = useState([]);
+
+  useEffect(() => {
+    const targetId = playerMovie?.tmdbId || playerMovie?.id;
+    if (!targetId) {
+      setPreciseStreamRecs([]);
+      return undefined;
+    }
+    let active = true;
+    const isTvTarget = Boolean(playerMovie?.mediaType === "tv" || playerMovie?.isTV);
+    getMovieRecommendations(targetId, isTvTarget ? "tv" : "movie")
+      .then((list) => {
+        if (active && Array.isArray(list)) {
+          setPreciseStreamRecs(list);
+        }
+      })
+      .catch(() => {
+        if (active) setPreciseStreamRecs([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [playerMovie?.id, playerMovie?.tmdbId, playerMovie?.mediaType, playerMovie?.isTV]);
+
+  const streamRecommendations = preciseStreamRecs.length > 0
+    ? preciseStreamRecs
+    : playerMovie
     ? movies
         .filter((movie) => String(movie.id) !== String(playerMovie.id))
         .map((movie) => ({
@@ -904,7 +930,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
         }))
         .sort((a, b) => b.score - a.score || Number(b.movie.rating || 0) - Number(a.movie.rating || 0))
         .map(({ movie }) => movie)
-        .slice(0, 6)
+        .slice(0, 8)
     : [];
 
   // Scroll to a section

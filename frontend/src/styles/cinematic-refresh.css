@@ -10428,6 +10428,24 @@ body {
   transition: opacity 160ms ease;
 }
 
+.cine-drawer-rec-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(10, 11, 14, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(6px);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f4f5f6;
+  pointer-events: none;
+}
+
 .cine-drawer-rec-card:hover .cine-drawer-rec-play {
   opacity: 1;
 }

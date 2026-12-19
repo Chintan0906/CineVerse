@@ -31,6 +31,7 @@ import {
   getTVSeasonEpisodes,
   getCollectionById,
   getUniverseMovies,
+  getMovieRecommendations,
   prefetchActorById,
   getCachedMediaDetails,
   getFallbackCast,
@@ -232,6 +233,7 @@ function MovieDetails() {
   const [auraRgb, setAuraRgb] = useState("94, 234, 212");
   const [collectionData, setCollectionData] = useState(null);
   const [universeMovies, setUniverseMovies] = useState([]);
+  const [preciseSimilar, setPreciseSimilar] = useState([]);
   const [showTrailer, setShowTrailer] = useState(false);
   const [isTrailerMounted, setIsTrailerMounted] = useState(false);
   const [isTrailerVisible, setIsTrailerVisible] = useState(false);
@@ -299,6 +301,35 @@ function MovieDetails() {
       active = false;
     };
   }, [movie?.productionCompanyIds, movie?.id, movie?.tmdbId, movie?.mediaType, movie?.isTV, id]);
+
+  // Fetch precise franchise-first + scored similar recommendations
+  useEffect(() => {
+    let active = true;
+    const targetId = movie?.id || movie?.tmdbId || id;
+    if (!targetId) {
+      setPreciseSimilar([]);
+      return () => {};
+    }
+    const typeParam =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("type")
+        : null;
+    const isTvMedia = Boolean(
+      movie?.mediaType === "tv" || movie?.isTV || typeParam === "tv"
+    );
+    getMovieRecommendations(targetId, isTvMedia ? "tv" : "movie")
+      .then((list) => {
+        if (active && Array.isArray(list)) {
+          setPreciseSimilar(list);
+        }
+      })
+      .catch(() => {
+        if (active) setPreciseSimilar([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [movie?.id, movie?.tmdbId, movie?.mediaType, movie?.isTV, id]);
 
   // Pre-mount trailer behind the poster, then cross-fade smoothly once playback starts
   useEffect(() => {
@@ -545,23 +576,27 @@ function MovieDetails() {
       return out;
     };
 
-    // Shared Cinematic Universe (e.g. Marvel Studios on The Avengers):
-    // Show only franchise/universe movies when the universe has plenty of titles.
-    if (universeMovies.length >= 6) {
-      return dedupeAppend([otherCollectionParts, universeMovies]);
+    // Primary: backend franchise-first + scored similar recommendations
+    // (shows exact collection + cross-era franchise siblings like all Spider-Man films
+    // first, followed by high-confidence similar titles).
+    if (preciseSimilar.length > 0) {
+      return dedupeAppend([otherCollectionParts, preciseSimilar, baseSimilar]);
     }
 
-    // Smaller franchise with > 1 movie (e.g. Dune with 2 movies):
-    // Include the other franchise movie(s) first, then fill with similar movies.
+    // Fallback while preciseSimilar loads: exact collection first, then similar
     if (collectionData?.parts?.length > 1) {
-      return dedupeAppend([otherCollectionParts, universeMovies, baseSimilar]);
+      return dedupeAppend([otherCollectionParts, baseSimilar, universeMovies]);
+    }
+
+    if (universeMovies.length >= 6) {
+      return dedupeAppend([otherCollectionParts, baseSimilar, universeMovies]);
     }
 
     if (baseSimilar && baseSimilar.length > 0) {
       return baseSimilar;
     }
     return fallbackCatalogueMovies.filter((m) => String(m.id || m.tmdbId) !== String(id)).slice(0, 8);
-  }, [movie?.similar, movie?.genres, movie?.genre, movie?.id, movie?.tmdbId, id, collectionData, universeMovies, fallbackCatalogueMovies, isDetailsLoaded]);
+  }, [movie?.similar, movie?.genres, movie?.genre, movie?.id, movie?.tmdbId, id, collectionData, universeMovies, preciseSimilar, fallbackCatalogueMovies, isDetailsLoaded]);
 
   const displayBudget = movie?.budget || KNOWN_FINANCIALS[String(movie?.id || id)]?.budget || null;
   const displayRevenue = movie?.revenue || KNOWN_FINANCIALS[String(movie?.id || id)]?.revenue || null;
