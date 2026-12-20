@@ -1046,96 +1046,7 @@ function MovieDetails() {
     }
   }
 
-  if (loading) {
-    if (showPlayer && streamMedia && !isPlayerClosedByUserRef.current) {
-      return (
-        <div className="movie-details-page">
-          <div className="player-overlay theater-mode">
-            <CineStreamPlayer
-              media={streamMedia}
-              onClose={handleClosePlayer}
-              onProgress={handlePlayerProgress}
-              recommendations={displaySimilar}
-              onSelectRecommendation={playRecommendation}
-              seasons={availableSeasons}
-              episodes={episodes}
-              onSeasonChange={(newSeason) => {
-                setSelectedSeason(newSeason);
-                const updatedMedia = {
-                  ...streamMedia,
-                  season: newSeason,
-                  episode: 1,
-                };
-                recordPlay(updatedMedia, { season: newSeason, episode: 1 });
-                setActiveStreamMovie(updatedMedia);
-                setSearchParams((prev) => {
-                  const next = new URLSearchParams(prev);
-                  next.set("season", String(newSeason));
-                  next.set("episode", "1");
-                  return next;
-                }, { replace: true });
-              }}
-              onEpisodeChange={(newEpisode) => {
-                setSelectedEpisode(newEpisode);
-                const updatedMedia = {
-                  ...streamMedia,
-                  season: selectedSeason,
-                  episode: newEpisode,
-                };
-                recordPlay(updatedMedia, { season: selectedSeason, episode: newEpisode });
-                setActiveStreamMovie(updatedMedia);
-                setSearchParams((prev) => {
-                  const next = new URLSearchParams(prev);
-                  next.set("episode", String(newEpisode));
-                  return next;
-                }, { replace: true });
-              }}
-            />
-          </div>
-        </div>
-      );
-    }
-    if (showPlayer && !isPlayerClosedByUserRef.current) {
-      return (
-        <div className="player-overlay theater-mode">
-          <div className="cine-theater-restoring">
-            <button
-              type="button"
-              className="cine-theater-back-btn"
-              onClick={handleClosePlayer}
-              aria-label="Close video player"
-            >
-              <X size={20} />
-            </button>
-            <Loader2 size={40} className="cv-spin-loader" />
-            <h3>Resuming playback...</h3>
-            <p>Connecting to secure stream servers</p>
-          </div>
-        </div>
-      );
-    }
-    return <MovieDetailsSkeleton onBack={() => navigate("/")} />;
-  }
-
-  if (!movie) {
-    if (error) {
-      return (
-        <div className="app-shell error-screen">
-          <Film size={44} />
-          <h2>Movie Not Found</h2>
-          <p>{error || "Unable to retrieve the requested film."}</p>
-          <button
-            className="btn-primary"
-            onClick={() => navigate("/")}
-          >
-            <ArrowLeft size={18} />
-            Back to Catalogue
-          </button>
-        </div>
-      );
-    }
-    return <MovieDetailsSkeleton onBack={() => navigate("/")} />;
-  }
+  const renderPlayerOverlay = showPlayer && !isPlayerClosedByUserRef.current;
 
   return (
     <div
@@ -1143,6 +1054,27 @@ function MovieDetails() {
       ref={detailsPageRef}
       style={{ "--aura-rgb": auraRgb }}
     >
+      {loading ? (
+        <MovieDetailsSkeleton onBack={() => navigate("/")} />
+      ) : !movie ? (
+        error ? (
+          <div className="app-shell error-screen">
+            <Film size={44} />
+            <h2>Movie Not Found</h2>
+            <p>{error || "Unable to retrieve the requested film."}</p>
+            <button
+              className="btn-primary"
+              onClick={() => navigate("/")}
+            >
+              <ArrowLeft size={18} />
+              Back to Catalogue
+            </button>
+          </div>
+        ) : (
+          <MovieDetailsSkeleton onBack={() => navigate("/")} />
+        )
+      ) : (
+        <>
       {/* FIXED FULL-SCREEN BACKDROP CANVAS (stretches to bottom of screen & blurs on scroll) */}
       <div className="details-fixed-backdrop" aria-hidden="true">
         <div className="details-aura-glow" />
@@ -1773,64 +1705,82 @@ function MovieDetails() {
           </section>
         )}
       </div>
+        </>
+      )}
 
-      {/* FULL-VIEWPORT THEATER VIDEO PLAYER */}
-      {showPlayer && !isPlayerClosedByUserRef.current && streamMedia && (
+      {/* SINGLE STABLE FULL-VIEWPORT THEATER VIDEO PLAYER (never remounts on metadata load) */}
+      {renderPlayerOverlay && (
         <div className="player-overlay theater-mode">
-          <CineStreamPlayer
-            media={streamMedia}
-            onClose={handleClosePlayer}
-            onProgress={handlePlayerProgress}
-            onStartOver={(activeMedia, ep) => {
-              startOver(activeMedia || streamMedia, ep);
-              setActiveStreamMovie((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      currentTime: 0,
-                      progressPercent: 0,
-                      completed: false,
-                      resumePlayback: false,
-                    }
-                  : prev
-              );
-            }}
-            recommendations={displaySimilar}
-            onSelectRecommendation={playRecommendation}
-            seasons={availableSeasons}
-            episodes={episodes}
-            onSeasonChange={(newSeason) => {
-              setSelectedSeason(newSeason);
-              const updatedMedia = {
-                ...streamMedia,
-                season: newSeason,
-                episode: 1,
-              };
-              recordPlay(updatedMedia, { season: newSeason, episode: 1 });
-              setActiveStreamMovie(updatedMedia);
-              setSearchParams((prev) => {
-                const next = new URLSearchParams(prev);
-                next.set("season", String(newSeason));
-                next.set("episode", "1");
-                return next;
-              }, { replace: true });
-            }}
-            onEpisodeChange={(newEpisode) => {
-              setSelectedEpisode(newEpisode);
-              const updatedMedia = {
-                ...streamMedia,
-                season: selectedSeason,
-                episode: newEpisode,
-              };
-              recordPlay(updatedMedia, { season: selectedSeason, episode: newEpisode });
-              setActiveStreamMovie(updatedMedia);
-              setSearchParams((prev) => {
-                const next = new URLSearchParams(prev);
-                next.set("episode", String(newEpisode));
-                return next;
-              }, { replace: true });
-            }}
-          />
+          {streamMedia ? (
+            <CineStreamPlayer
+              media={streamMedia}
+              onClose={handleClosePlayer}
+              onProgress={handlePlayerProgress}
+              onStartOver={(activeMedia, ep) => {
+                startOver(activeMedia || streamMedia, ep);
+                setActiveStreamMovie((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        currentTime: 0,
+                        progressPercent: 0,
+                        completed: false,
+                        resumePlayback: false,
+                      }
+                    : prev
+                );
+              }}
+              recommendations={displaySimilar}
+              onSelectRecommendation={playRecommendation}
+              seasons={availableSeasons}
+              episodes={episodes}
+              onSeasonChange={(newSeason) => {
+                setSelectedSeason(newSeason);
+                const updatedMedia = {
+                  ...streamMedia,
+                  season: newSeason,
+                  episode: 1,
+                };
+                recordPlay(updatedMedia, { season: newSeason, episode: 1 });
+                setActiveStreamMovie(updatedMedia);
+                setSearchParams((prev) => {
+                  const next = new URLSearchParams(prev);
+                  next.set("season", String(newSeason));
+                  next.set("episode", "1");
+                  return next;
+                }, { replace: true });
+              }}
+              onEpisodeChange={(newEpisode) => {
+                setSelectedEpisode(newEpisode);
+                const updatedMedia = {
+                  ...streamMedia,
+                  season: selectedSeason,
+                  episode: newEpisode,
+                };
+                recordPlay(updatedMedia, { season: selectedSeason, episode: newEpisode });
+                setActiveStreamMovie(updatedMedia);
+                setSearchParams((prev) => {
+                  const next = new URLSearchParams(prev);
+                  next.set("episode", String(newEpisode));
+                  return next;
+                }, { replace: true });
+              }}
+            />
+          ) : (
+            <div className="cine-theater-restoring">
+              <button
+                type="button"
+                className="cine-theater-back-btn"
+                onClick={handleClosePlayer}
+                aria-label="Close video player"
+              >
+                <X size={20} />
+              </button>
+              <Loader2 size={40} className="cv-spin-loader" />
+              <h3>Resuming playback...</h3>
+              <p>Connecting to secure stream servers</p>
+            </div>
+          )}
         </div>
       )}
 
