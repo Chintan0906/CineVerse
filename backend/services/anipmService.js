@@ -4,20 +4,35 @@
 //   2. GET /api/anime/settlar/session?selection=<token>&provider=anipm&ep=<ep>&channel=<lang>
 //      -> { embedUrl, expiresAt, provider }   (embedUrl on embed.settlar.io)
 const ANIPM_BASE = "https://anipm.pk";
+const ANIPM_TIMEOUT_MS = 7000;
+const anipmCache = new Map();
+const ANIPM_MAX_TTL_MS = 5 * 60 * 1000;
 
 async function fetchJson(url) {
-  const response = await fetch(url, {
-    headers: { Accept: "application/json", Referer: `${ANIPM_BASE}/` },
-  });
-  if (!response.ok) {
-    throw new Error(`AniPM upstream ${response.status} for ${url}`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ANIPM_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: "application/json", Referer: `${ANIPM_BASE}/` },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`AniPM upstream ${response.status} for ${url}`);
+    }
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
   }
-  return response.json();
 }
 
 async function getAnipmSettlarEmbedUrl({ anilistId, episode, lang }) {
   const epNum = Number.parseInt(episode, 10) || 1;
   const channel = lang === "dub" ? "dub" : "sub";
+  const cacheKey = `${anilistId}:${epNum}:${channel}`;
+  const cached = anipmCache.get(cacheKey);
+  if (cached && Date.now() < cached.validUntil) {
+    return cached.data;
+  }
 
   const bootstrap = await fetchJson(
     `${ANIPM_BASE}/api/anime/playback-bootstrap/anilist/${anilistId}?ep=${epNum}&lang=${channel}`
@@ -39,13 +54,20 @@ async function getAnipmSettlarEmbedUrl({ anilistId, episode, lang }) {
   const embedUrl = session?.embedUrl || null;
   if (!embedUrl || !embedUrl.startsWith("https://embed.settlar.io/")) return null;
 
-  return {
+  const result = {
     embedUrl,
     expiresAt: session?.expiresAt ?? null,
     provider: session?.provider || "anipm",
     lang: channel,
     episode: epNum,
   };
+  const expMs = session?.expiresAt ? new Date(session.expiresAt).getTime() - 60000 : 0;
+  const validUntil = expMs > Date.now()
+    ? Math.min(expMs, Date.now() + ANIPM_MAX_TTL_MS)
+    : Date.now() + ANIPM_MAX_TTL_MS;
+  anipmCache.set(cacheKey, { validUntil, data: result });
+  if (anipmCache.size > 200) anipmCache.delete(anipmCache.keys().next().value);
+  return result;
 }
 
 module.exports = { getAnipmSettlarEmbedUrl };

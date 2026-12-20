@@ -10502,3 +10502,82 @@ body {
     height: 40px;
   }
 }
+
+/* Async resolver loading / error panel inside theater screen */
+.cine-resolver-state {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  background: radial-gradient(circle at 50% 42%, rgba(28, 32, 40, 0.92), #050608 75%);
+  color: #f4f5f6;
+}
+
+.cine-resolver-state h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.cine-resolver-state p {
+  margin: 0;
+  max-width: 380px;
+  font-size: 13.5px;
+  color: rgba(244, 245, 246, 0.66);
+  line-height: 1.5;
+}
+
+.cine-resolver-spinner {
+  color: #e50914;
+}
+
+.cine-resolver-icon.is-error {
+  color: #f87171;
+}
+
+.cine-resolver-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.cine-resolver-btn {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.cine-resolver-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.cine-resolver-btn.is-primary {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #090b0f;
+}
+
+.cine-resolver-btn.is-primary:hover {
+  opacity: 0.9;
+}
