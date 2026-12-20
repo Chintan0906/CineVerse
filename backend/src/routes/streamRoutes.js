@@ -44,4 +44,60 @@ router.get("/consumet", async (req, res) => {
   }
 });
 
+/**
+ * GET /api/stream/reanime/:anilistId/:episode
+ * Proxies ReAnime's public episode-source API
+ * (https://reanime.cz/api/flix/<anilistId>/<episode>?mal=<malId>), which
+ * returns HD-1/HD-2 server entries whose dataLink points at FlixCloud
+ * embeds (?v=1 for HD-1, ?v=2 for HD-2). The upstream API sends no CORS
+ * headers, so the browser player resolves links through this route.
+ */
+router.get("/reanime/:anilistId/:episode", async (req, res) => {
+  const { anilistId, episode } = req.params;
+  const eNum = Number.parseInt(episode, 10) || 1;
+
+  if (!/^\d+$/.test(String(anilistId || ""))) {
+    return res.status(400).json({
+      success: false,
+      message: "AniList ID is required.",
+    });
+  }
+
+  const mal = /^\d+$/.test(String(req.query.mal || "")) ? `?mal=${req.query.mal}` : "";
+
+  try {
+    const upstream = await fetch(
+      `https://reanime.cz/api/flix/${anilistId}/${eNum}${mal}`,
+      { headers: { Accept: "application/json" } }
+    );
+
+    if (!upstream.ok) {
+      return res.status(502).json({
+        success: false,
+        message: "Failed to extract stream from ReAnime.",
+      });
+    }
+
+    const data = await upstream.json();
+
+    if (!data || !Array.isArray(data.servers) || data.servers.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No ReAnime stream servers found for this episode.",
+      });
+    }
+
+    res.json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    console.error("ReAnime stream route error:", error.message);
+    res.status(502).json({
+      success: false,
+      message: "Failed to extract stream from ReAnime.",
+    });
+  }
+});
+
 module.exports = router;

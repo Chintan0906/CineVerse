@@ -1007,6 +1007,22 @@ export async function getMovieRecommendations(id, type) {
   return details?.similar || [];
 }
 
+export async function getReanimeServers(anilistId, episode) {
+  if (!anilistId) return [];
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/stream/reanime/${encodeURIComponent(anilistId)}/${encodeURIComponent(episode || 1)}`
+    );
+    if (response.ok) {
+      const result = await response.json();
+      return result?.data?.servers || [];
+    }
+  } catch {
+    return [];
+  }
+  return [];
+}
+
 export async function getCuratedRecommendations() {
   try {
     const response = await fetch(`${API_BASE_URL}/recommendations/curated`, {

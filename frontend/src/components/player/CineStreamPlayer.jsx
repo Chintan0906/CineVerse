@@ -34,7 +34,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { movies as fallbackMovies } from "../../data/movies";
-import { getMovieRecommendations } from "../../services/movieService";
+import { getMovieRecommendations, getReanimeServers } from "../../services/movieService";
 
 // Robust SRT & WebVTT Subtitle Parser
 function parseSubtitles(content) {
@@ -818,6 +818,26 @@ const STREAM_SERVERS = [
       return `https://embed.cinelite.st/movie/${tmdbId}?${params.toString()}`;
     },
   },
+  {
+    id: "reanime-hd1",
+    name: "Server 56",
+    quality: "1080p Anime HD-1",
+    speed: "ReAnime · FlixCloud v1",
+    badge: "Anime HD-1",
+    // ReAnime resolves each episode server-side to a FlixCloud embed link
+    // (?v=1 for HD-1) via its /api/flix/<anilistId>/<episode> API, proxied by
+    // the backend /api/stream/reanime route; the player resolves that link
+    // asynchronously below (getUrl is only the pre-resolution fallback).
+    getUrl: () => "https://reanime.cz/",
+  },
+  {
+    id: "reanime-hd2",
+    name: "Server 57",
+    quality: "1080p Anime HD-2",
+    speed: "ReAnime · FlixCloud v2",
+    badge: "Anime HD-2",
+    getUrl: () => "https://reanime.cz/",
+  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
@@ -1122,6 +1142,7 @@ function CineStreamPlayer({
     return LEGACY_SUB_SERVERS[0];
   });
   const [anilistId, setAnilistId] = useState(null);
+  const [reanimeResolved, setReanimeResolved] = useState(null);
   const [resolvedImdbId, setResolvedImdbId] = useState(() => media?.imdbId || media?.imdb_id || "");
   const [reloadKey, setReloadKey] = useState(0);
   const [isChanging, setIsChanging] = useState(false);
@@ -1303,6 +1324,51 @@ function CineStreamPlayer({
       active = false;
     };
   }, [media?.title, currSeason]);
+
+  // Resolve ReAnime HD-1/HD-2 (Servers 56/57) FlixCloud embed links via the
+  // backend proxy, keyed by server + AniList ID + episode so stale links
+  // from a previous title/episode are never reused.
+  useEffect(() => {
+    const serverName =
+      activeServer?.id === "reanime-hd1"
+        ? "HD-1"
+        : activeServer?.id === "reanime-hd2"
+        ? "HD-2"
+        : null;
+    if (!serverName || !anilistId) return undefined;
+
+    const epNum = currEpisode || 1;
+    let active = true;
+
+    getReanimeServers(anilistId, epNum)
+      .then((servers) => {
+        if (!active) return;
+        const entry =
+          servers.find((s) => s.serverName === serverName && s.dataType === "sub") ||
+          servers.find((s) => s.serverName === serverName);
+        const sep = entry?.dataLink?.includes("?") ? "&" : "?";
+        setReanimeResolved({
+          serverId: activeServer.id,
+          anilistId: String(anilistId),
+          episode: epNum,
+          url: entry?.dataLink ? `${entry.dataLink}${sep}autoPlay=true&skI=false&skO=false` : "",
+        });
+      })
+      .catch(() => {
+        if (active) {
+          setReanimeResolved({
+            serverId: activeServer.id,
+            anilistId: String(anilistId),
+            episode: epNum,
+            url: "",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeServer?.id, anilistId, currEpisode]);
 
   // Resolve IMDb ID from TMDB external_ids if not already provided on media (for Hdmovies / Primesrc / Jade)
   useEffect(() => {
@@ -2054,6 +2120,13 @@ function CineStreamPlayer({
     ? animeEmbedSubServer.getUrl(anilistId || "21701", currEpisode)
     : activeServer.id === "framex"
     ? framexSubServer.getUrl(tmdbId, isTv, currSeason, currEpisode)
+    : activeServer.id === "reanime-hd1" || activeServer.id === "reanime-hd2"
+    ? reanimeResolved?.serverId === activeServer.id &&
+      reanimeResolved?.anilistId === String(anilistId || "") &&
+      reanimeResolved?.episode === (currEpisode || 1) &&
+      reanimeResolved.url
+      ? reanimeResolved.url
+      : activeServer.getUrl()
     : activeServer.getUrl(
         tmdbId,
         isTv,
