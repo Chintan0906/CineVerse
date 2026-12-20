@@ -34,7 +34,12 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { movies as fallbackMovies } from "../../data/movies";
-import { getMovieRecommendations, getReanimeServers } from "../../services/movieService";
+import {
+  getMovieRecommendations,
+  getReanimeServers,
+  getAnikotoStreamUrl,
+  getAnipmEmbedUrl,
+} from "../../services/movieService";
 
 // Robust SRT & WebVTT Subtitle Parser
 function parseSubtitles(content) {
@@ -838,6 +843,66 @@ const STREAM_SERVERS = [
     badge: "Anime HD-2",
     getUrl: () => "https://reanime.cz/",
   },
+  {
+    id: "anikoto-vidstream2",
+    name: "Server 58",
+    quality: "1080p Anime",
+    speed: "AniKoto · MegaPlay",
+    badge: "Vidstream-2",
+    anikotoServer: "Vidstream-2",
+    // AniKoto resolves each episode server-side (search -> episode/list ->
+    // server/list -> server?get) to a MegaPlay embed link; the player
+    // resolves it asynchronously via the backend /api/stream/anikoto proxy.
+    getUrl: () => "https://anikototv.bz/",
+  },
+  {
+    id: "anikoto-hd2",
+    name: "Server 59",
+    quality: "1080p Anime",
+    speed: "AniKoto · MegaPlay",
+    badge: "HD-2",
+    anikotoServer: "HD-2",
+    getUrl: () => "https://anikototv.bz/",
+  },
+  {
+    id: "anikoto-vidstream1",
+    name: "Server 60",
+    quality: "1080p Anime",
+    speed: "AniKoto · MegaPlay VideoJS",
+    badge: "Vidstream-1",
+    anikotoServer: "Vidstream-1",
+    getUrl: () => "https://anikototv.bz/",
+  },
+  {
+    id: "anikoto-vidplay",
+    name: "Server 61",
+    quality: "1080p Anime",
+    speed: "AniKoto · VidTube",
+    badge: "VidPlay",
+    anikotoServer: "VidPlay",
+    getUrl: () => "https://anikototv.bz/",
+  },
+  {
+    id: "anipm-settlar-sub",
+    name: "Server 62",
+    quality: "1080p Anime",
+    speed: "AniPM · Settlar Embed",
+    badge: "Settlar SUB",
+    anipmLang: "sub",
+    // AniPM resolves episodes server-side (playback-bootstrap ->
+    // settlar/session) to a signed embed.settlar.io embed URL; the player
+    // resolves it asynchronously via the backend /api/stream/anipm proxy.
+    getUrl: () => "https://anipm.pk/",
+  },
+  {
+    id: "anipm-settlar-dub",
+    name: "Server 63",
+    quality: "1080p Anime",
+    speed: "AniPM · Settlar Embed",
+    badge: "Settlar DUB",
+    anipmLang: "dub",
+    getUrl: () => "https://anipm.pk/",
+  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
@@ -1143,6 +1208,8 @@ function CineStreamPlayer({
   });
   const [anilistId, setAnilistId] = useState(null);
   const [reanimeResolved, setReanimeResolved] = useState(null);
+  const [anikotoResolved, setAnikotoResolved] = useState(null);
+  const [anipmResolved, setAnipmResolved] = useState(null);
   const [resolvedImdbId, setResolvedImdbId] = useState(() => media?.imdbId || media?.imdb_id || "");
   const [reloadKey, setReloadKey] = useState(0);
   const [isChanging, setIsChanging] = useState(false);
@@ -1369,6 +1436,89 @@ function CineStreamPlayer({
       active = false;
     };
   }, [activeServer?.id, anilistId, currEpisode]);
+
+  // Resolve AniKoto servers (58-61) MegaPlay/VidTube embed links via the
+  // backend proxy, keyed by server + title + season + episode.
+  useEffect(() => {
+    const serverName = activeServer?.anikotoServer;
+    if (!serverName || !media?.title) return undefined;
+
+    const epNum = currEpisode || 1;
+    const seasonNum = currSeason || 1;
+    let active = true;
+
+    getAnikotoStreamUrl({
+      title: media.title,
+      season: seasonNum,
+      episode: epNum,
+      serverName,
+      lang: "sub",
+    })
+      .then((url) => {
+        if (active) {
+          setAnikotoResolved({
+            serverId: activeServer.id,
+            title: media.title,
+            season: seasonNum,
+            episode: epNum,
+            url: url || "",
+          });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setAnikotoResolved({
+            serverId: activeServer.id,
+            title: media.title,
+            season: seasonNum,
+            episode: epNum,
+            url: "",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeServer?.id, activeServer?.anikotoServer, media?.title, currSeason, currEpisode]);
+
+  // Resolve AniPM Settlar servers (62/63) embed links via the backend proxy,
+  // keyed by server + AniList ID + episode + language channel.
+  useEffect(() => {
+    const lang = activeServer?.anipmLang;
+    if (!lang || !anilistId) return undefined;
+
+    const epNum = currEpisode || 1;
+    let active = true;
+
+    getAnipmEmbedUrl(anilistId, epNum, lang)
+      .then((url) => {
+        if (active) {
+          setAnipmResolved({
+            serverId: activeServer.id,
+            anilistId: String(anilistId),
+            episode: epNum,
+            lang,
+            url: url || "",
+          });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setAnipmResolved({
+            serverId: activeServer.id,
+            anilistId: String(anilistId),
+            episode: epNum,
+            lang,
+            url: "",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeServer?.id, activeServer?.anipmLang, anilistId, currEpisode]);
 
   // Resolve IMDb ID from TMDB external_ids if not already provided on media (for Hdmovies / Primesrc / Jade)
   useEffect(() => {
@@ -2126,6 +2276,21 @@ function CineStreamPlayer({
       reanimeResolved?.episode === (currEpisode || 1) &&
       reanimeResolved.url
       ? reanimeResolved.url
+      : activeServer.getUrl()
+    : activeServer.id?.startsWith("anikoto-")
+    ? anikotoResolved?.serverId === activeServer.id &&
+      anikotoResolved?.title === media?.title &&
+      anikotoResolved?.season === (currSeason || 1) &&
+      anikotoResolved?.episode === (currEpisode || 1) &&
+      anikotoResolved.url
+      ? anikotoResolved.url
+      : activeServer.getUrl()
+    : activeServer.id?.startsWith("anipm-")
+    ? anipmResolved?.serverId === activeServer.id &&
+      anipmResolved?.anilistId === String(anilistId || "") &&
+      anipmResolved?.episode === (currEpisode || 1) &&
+      anipmResolved.url
+      ? anipmResolved.url
       : activeServer.getUrl()
     : activeServer.getUrl(
         tmdbId,

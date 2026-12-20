@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const { getFlixHQStream } = require("../../services/consumetService");
+const { getAnikotoStreamUrl } = require("../../services/anikotoService");
+const { getAnipmSettlarEmbedUrl } = require("../../services/anipmService");
 
 /**
  * GET /api/stream/consumet
@@ -96,6 +98,97 @@ router.get("/reanime/:anilistId/:episode", async (req, res) => {
     res.status(502).json({
       success: false,
       message: "Failed to extract stream from ReAnime.",
+    });
+  }
+});
+
+/**
+ * GET /api/stream/anikoto?title=&season=&episode=&server=&lang=
+ * Resolves an AniKoto server embed URL (MegaPlay/VidTube) for an episode
+ * through AniKoto's public AJAX chain (search -> episode/list ->
+ * server/list -> server?get). See services/anikotoService.js.
+ */
+router.get("/anikoto", async (req, res) => {
+  const { title, server } = req.query;
+  const season = Number.parseInt(req.query.season, 10) || 1;
+  const episode = Number.parseInt(req.query.episode, 10) || 1;
+  const lang = req.query.lang === "dub" ? "dub" : "sub";
+
+  if (!title || !server) {
+    return res.status(400).json({
+      success: false,
+      message: "Title and server query parameters are required.",
+    });
+  }
+
+  try {
+    const data = await getAnikotoStreamUrl({
+      title: String(title),
+      season,
+      episode,
+      serverName: String(server),
+      lang,
+    });
+
+    if (!data?.url) {
+      return res.status(404).json({
+        success: false,
+        message: "No AniKoto stream found for this episode/server.",
+      });
+    }
+
+    res.json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    console.error("AniKoto stream route error:", error.message);
+    res.status(502).json({
+      success: false,
+      message: "Failed to extract stream from AniKoto.",
+    });
+  }
+});
+
+/**
+ * GET /api/stream/anipm/:anilistId/:episode?lang=sub|dub
+ * Resolves an AniPM Settlar embed URL through its playback-bootstrap ->
+ * settlar/session API chain. See services/anipmService.js.
+ */
+router.get("/anipm/:anilistId/:episode", async (req, res) => {
+  const { anilistId, episode } = req.params;
+  const lang = req.query.lang === "dub" ? "dub" : "sub";
+
+  if (!/^\d+$/.test(String(anilistId || ""))) {
+    return res.status(400).json({
+      success: false,
+      message: "AniList ID is required.",
+    });
+  }
+
+  try {
+    const data = await getAnipmSettlarEmbedUrl({
+      anilistId,
+      episode: Number.parseInt(episode, 10) || 1,
+      lang,
+    });
+
+    if (!data?.embedUrl) {
+      return res.status(404).json({
+        success: false,
+        message: "No AniPM stream found for this episode.",
+      });
+    }
+
+    res.json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    console.error("AniPM stream route error:", error.message);
+    res.status(502).json({
+      success: false,
+      message: "Failed to extract stream from AniPM.",
     });
   }
 });

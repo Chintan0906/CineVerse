@@ -1023,6 +1023,43 @@ export async function getReanimeServers(anilistId, episode) {
   return [];
 }
 
+export async function getAnikotoStreamUrl({ title, season, episode, serverName, lang }) {
+  if (!title || !serverName) return "";
+  try {
+    const params = new URLSearchParams({
+      title: String(title),
+      season: String(season || 1),
+      episode: String(episode || 1),
+      server: String(serverName),
+      lang: lang === "dub" ? "dub" : "sub",
+    });
+    const response = await fetch(`${API_BASE_URL}/stream/anikoto?${params.toString()}`);
+    if (response.ok) {
+      const result = await response.json();
+      return result?.data?.url || "";
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+export async function getAnipmEmbedUrl(anilistId, episode, lang) {
+  if (!anilistId) return "";
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/stream/anipm/${encodeURIComponent(anilistId)}/${encodeURIComponent(episode || 1)}?lang=${lang === "dub" ? "dub" : "sub"}`
+    );
+    if (response.ok) {
+      const result = await response.json();
+      return result?.data?.embedUrl || "";
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
 export async function getCuratedRecommendations() {
   try {
     const response = await fetch(`${API_BASE_URL}/recommendations/curated`, {
