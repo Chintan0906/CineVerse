@@ -1080,6 +1080,50 @@ const STORAGE_KEYS = {
 
 const SERVERS_PER_PAGE = 4;
 
+// Dedicated smart server list shown when playing any anime movie or anime series:
+// Current Server 1 -> Anime Server 1
+// Current Server 56 -> Anime Server 2
+// Current Server 57 -> Anime Server 3
+// Current Server 58 -> Anime Server 4
+// Current Server 59 -> Anime Server 5
+// Current Server 60 -> Anime Server 6
+const ANIME_SERVER_IDS = [
+  "vidqueen",
+  "reanime-hd1",
+  "reanime-hd2",
+  "anikoto-vidstream2",
+  "anikoto-hd2",
+  "anikoto-vidstream1",
+];
+
+function isAnimeMedia(media) {
+  if (!media) return false;
+  if (media.isAnime === true) return true;
+  if (String(media.mediaType || "").toLowerCase() === "anime") return true;
+
+  const genres = Array.isArray(media.genres)
+    ? media.genres.map((g) => String(g?.name || g || "").toLowerCase())
+    : [];
+  const genreStr = String(media.genre || "").toLowerCase();
+  if (genres.some((g) => g === "anime") || genreStr === "anime") return true;
+
+  const isAnimation =
+    genres.some((g) => g.includes("animation") || g.includes("anime")) ||
+    genreStr.includes("animation") ||
+    (Array.isArray(media.genre_ids) && media.genre_ids.map(Number).includes(16));
+
+  const lang = String(
+    media.originalLanguage || media.original_language || ""
+  ).toLowerCase();
+  const originCountries = Array.isArray(media.origin_country)
+    ? media.origin_country.map((c) => String(c || "").toUpperCase())
+    : Array.isArray(media.originCountry)
+    ? media.originCountry.map((c) => String(c || "").toUpperCase())
+    : [];
+
+  return isAnimation && (lang === "ja" || originCountries.includes("JP"));
+}
+
 function getCatalogueBackup() {
   try {
     const raw =
@@ -1117,9 +1161,22 @@ function CineStreamPlayer({
   recommendations = [],
   onSelectRecommendation,
 }) {
+  const isAnimeTitle = useMemo(() => isAnimeMedia(media), [media]);
+
+  const visibleServers = useMemo(() => {
+    if (!isAnimeTitle) return STREAM_SERVERS;
+    return ANIME_SERVER_IDS
+      .map((id) => STREAM_SERVERS.find((s) => s.id === id))
+      .filter(Boolean);
+  }, [isAnimeTitle]);
+
   const [activeServer, setActiveServer] = useState(() => {
-    if (media?.resumePlayback && Number(media.currentTime) >= 15) {
-      const resumeServer = STREAM_SERVERS.find((server) => server.id === "vidrift");
+    const initialPool = isAnimeMedia(media)
+      ? ANIME_SERVER_IDS.map((id) => STREAM_SERVERS.find((s) => s.id === id)).filter(Boolean)
+      : STREAM_SERVERS;
+
+    if (!isAnimeMedia(media) && media?.resumePlayback && Number(media.currentTime) >= 15) {
+      const resumeServer = initialPool.find((server) => server.id === "vidrift");
       if (resumeServer) return resumeServer;
     }
 
@@ -1131,13 +1188,13 @@ function CineStreamPlayer({
         localStorage.getItem(STORAGE_KEYS.ACTIVE_SERVER) ||
         sessionStorage.getItem(STORAGE_KEYS.ACTIVE_SERVER);
       if (savedId) {
-        const found = STREAM_SERVERS.find((s) => s.id === savedId);
+        const found = initialPool.find((s) => s.id === savedId);
         if (found) return found;
       }
     } catch {
       // ignore
     }
-    return STREAM_SERVERS[0];
+    return initialPool[0] || STREAM_SERVERS[0];
   });
 
   const [serverStartTime, setServerStartTime] = useState(() =>
@@ -1146,9 +1203,28 @@ function CineStreamPlayer({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [serverDropdownOpen, setServerDropdownOpen] = useState(false);
   const [serverPage, setServerPage] = useState(() => {
-    const idx = STREAM_SERVERS.findIndex((s) => s.id === activeServer.id);
+    const initialPool = isAnimeMedia(media)
+      ? ANIME_SERVER_IDS.map((id) => STREAM_SERVERS.find((s) => s.id === id)).filter(Boolean)
+      : STREAM_SERVERS;
+    const idx = initialPool.findIndex((s) => s.id === activeServer.id);
     return idx >= 0 ? Math.floor(idx / SERVERS_PER_PAGE) : 0;
   });
+
+  // When switching between anime and non-anime titles (or once async TMDB metadata
+  // finishes loading and reveals an anime), keep activeServer inside visibleServers
+  // without overwriting the user's saved movie server preference.
+  useEffect(() => {
+    if (!visibleServers.length) return;
+    const idx = visibleServers.findIndex((s) => s.id === activeServer.id);
+    if (idx === -1) {
+      setActiveServer(visibleServers[0]);
+      setServerPage(0);
+      setReloadKey((prev) => prev + 1);
+    } else {
+      const maxPage = Math.max(0, Math.ceil(visibleServers.length / SERVERS_PER_PAGE) - 1);
+      setServerPage((prev) => (prev > maxPage ? Math.floor(idx / SERVERS_PER_PAGE) : prev));
+    }
+  }, [visibleServers, activeServer.id]);
   const liveTimeRef = useRef(media?.resumePlayback ? Number(media?.currentTime || 0) : 0);
 
   // Lock background document scroll while player overlay is open so only 1 scrollbar exists
@@ -2022,7 +2098,7 @@ function CineStreamPlayer({
   }, [autoNextCountdown, handlePlayNextUp]);
 
   const handleSelectServer = (server) => {
-    const idx = STREAM_SERVERS.findIndex((s) => s.id === server.id);
+    const idx = visibleServers.findIndex((s) => s.id === server.id);
     if (idx >= 0) {
       setServerPage(Math.floor(idx / SERVERS_PER_PAGE));
     }
@@ -2047,19 +2123,19 @@ function CineStreamPlayer({
   };
 
   const activeServerIndex = useMemo(() => {
-    const idx = STREAM_SERVERS.findIndex((s) => s.id === activeServer.id);
+    const idx = visibleServers.findIndex((s) => s.id === activeServer.id);
     return idx >= 0 ? idx : 0;
-  }, [activeServer.id]);
+  }, [visibleServers, activeServer.id]);
 
-  const totalServerPages = Math.ceil(STREAM_SERVERS.length / SERVERS_PER_PAGE);
+  const totalServerPages = Math.ceil(visibleServers.length / SERVERS_PER_PAGE);
 
   const handleOpenDrawer = useCallback(() => {
-    const idx = STREAM_SERVERS.findIndex((s) => s.id === activeServer.id);
+    const idx = visibleServers.findIndex((s) => s.id === activeServer.id);
     if (idx >= 0) {
       setServerPage(Math.floor(idx / SERVERS_PER_PAGE));
     }
     setDrawerOpen(true);
-  }, [activeServer.id]);
+  }, [visibleServers, activeServer.id]);
 
   const handleCloseDrawer = useCallback(() => {
     setServerDropdownOpen(false);
@@ -2152,11 +2228,7 @@ function CineStreamPlayer({
     media?.year ||
     (media?.release_date ? String(media.release_date).slice(0, 4) : "") ||
     (media?.first_air_date ? String(media.first_air_date).slice(0, 4) : "");
-  const handleLabel = isTv
-    ? media?.isAnime || media?.genres?.some?.((g) => /anime/i.test(String(g?.name || g)))
-      ? "ANIME"
-      : "SERIES"
-    : "MOVIE";
+  const handleLabel = isAnimeTitle ? "ANIME" : isTv ? "SERIES" : "MOVIE";
   const drawerPreviewImg = resolveMediaImage(
     media?.backdrop || media?.backdrop_path,
     media?.poster || media?.poster_path
@@ -2478,7 +2550,7 @@ function CineStreamPlayer({
           {serverDropdownOpen && (
             <div className="cine-drawer-server-dropdown" role="listbox" aria-label="Streaming servers">
               <div className="cine-drawer-server-list">
-                {STREAM_SERVERS.slice(
+                {visibleServers.slice(
                   serverPage * SERVERS_PER_PAGE,
                   (serverPage + 1) * SERVERS_PER_PAGE
                 ).map((server, index) => {
@@ -2559,7 +2631,7 @@ function CineStreamPlayer({
 
               <div className="cine-drawer-server-pager">
                 <span className="cine-drawer-page-info">
-                  Servers {serverPage * SERVERS_PER_PAGE + 1}–{Math.min((serverPage + 1) * SERVERS_PER_PAGE, STREAM_SERVERS.length)} of {STREAM_SERVERS.length}
+                  Servers {serverPage * SERVERS_PER_PAGE + 1}–{Math.min((serverPage + 1) * SERVERS_PER_PAGE, visibleServers.length)} of {visibleServers.length}
                 </span>
                 <div className="cine-drawer-pager-btns">
                   <button
@@ -2576,7 +2648,7 @@ function CineStreamPlayer({
                     type="button"
                     className="cine-drawer-page-btn primary"
                     onClick={() => setServerPage((p) => Math.min(totalServerPages - 1, p + 1))}
-                    disabled={(serverPage + 1) * SERVERS_PER_PAGE >= STREAM_SERVERS.length}
+                    disabled={(serverPage + 1) * SERVERS_PER_PAGE >= visibleServers.length}
                     aria-label="Next 4 servers"
                   >
                     <span>Next</span>
@@ -2615,7 +2687,7 @@ function CineStreamPlayer({
                 ) : (
                   <>
                     <Server size={11} aria-hidden="true" />
-                    <span>{STREAM_SERVERS.length}</span>
+                    <span>{visibleServers.length}</span>
                   </>
                 )}
               </div>
