@@ -54,20 +54,6 @@ router.get("/consumet", async (req, res) => {
  * embeds (?v=1 for HD-1, ?v=2 for HD-2). The upstream API sends no CORS
  * headers, so the browser player resolves links through this route.
  */
-const reanimeCache = new Map();
-const REANIME_CACHE_TTL = 10 * 60 * 1000;
-const RESOLVER_TIMEOUT_MS = 7000;
-
-async function fetchWithTimeout(url, options = {}, timeoutMs = RESOLVER_TIMEOUT_MS) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 router.get("/reanime/:anilistId/:episode", async (req, res) => {
   const { anilistId, episode } = req.params;
   const eNum = Number.parseInt(episode, 10) || 1;
@@ -79,16 +65,10 @@ router.get("/reanime/:anilistId/:episode", async (req, res) => {
     });
   }
 
-  const malParam = /^\d+$/.test(String(req.query.mal || "")) ? String(req.query.mal) : "";
-  const mal = malParam ? `?mal=${malParam}` : "";
-  const cacheKey = `${anilistId}:${eNum}:${malParam}`;
-  const cached = reanimeCache.get(cacheKey);
-  if (cached && Date.now() - cached.ts < REANIME_CACHE_TTL) {
-    return res.json({ success: true, data: cached.data, cached: true });
-  }
+  const mal = /^\d+$/.test(String(req.query.mal || "")) ? `?mal=${req.query.mal}` : "";
 
   try {
-    const upstream = await fetchWithTimeout(
+    const upstream = await fetch(
       `https://reanime.cz/api/flix/${anilistId}/${eNum}${mal}`,
       { headers: { Accept: "application/json" } }
     );
@@ -109,23 +89,15 @@ router.get("/reanime/:anilistId/:episode", async (req, res) => {
       });
     }
 
-    reanimeCache.set(cacheKey, { ts: Date.now(), data });
-    if (reanimeCache.size > 250) {
-      const oldestKey = reanimeCache.keys().next().value;
-      if (oldestKey) reanimeCache.delete(oldestKey);
-    }
-
     res.json({
       success: true,
       data,
     });
   } catch (error) {
     console.error("ReAnime stream route error:", error.message);
-    res.status(error.name === "AbortError" ? 504 : 502).json({
+    res.status(502).json({
       success: false,
-      message: error.name === "AbortError"
-        ? "ReAnime timed out while resolving this episode."
-        : "Failed to extract stream from ReAnime.",
+      message: "Failed to extract stream from ReAnime.",
     });
   }
 });

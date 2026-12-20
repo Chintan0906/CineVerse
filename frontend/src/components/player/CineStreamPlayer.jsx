@@ -32,8 +32,6 @@ import {
   ArrowLeft,
   Star,
   RefreshCw,
-  Loader2,
-  AlertCircle,
 } from "lucide-react";
 import { movies as fallbackMovies } from "../../data/movies";
 import {
@@ -108,61 +106,23 @@ function formatSeconds(sec) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-// High-performance streaming servers (healthiest verified embeds first)
+// High-performance streaming servers
 const STREAM_SERVERS = [
   {
-    id: "vidlink",
+    id: "vidqueen",
     name: "Server 1",
-    quality: "1080p / 4K Ultra",
-    speed: "VidLink Pro",
+    quality: "1080p / 4K Pro",
+    speed: "VidQueen Edge",
     badge: "Recommended",
-    getUrl: (tmdbId, isTv, season, episode, currentTime) => {
-      const startParam = currentTime && Number(currentTime) >= 15 ? `&startAt=${Math.floor(Number(currentTime))}` : "";
-      return isTv
-        ? `https://vidlink.pro/tv/${tmdbId}/${season || 1}/${episode || 1}?primaryColor=ffffff&secondaryColor=a1a1aa&autoplay=true${startParam}`
-        : `https://vidlink.pro/movie/${tmdbId}?primaryColor=ffffff&secondaryColor=a1a1aa&autoplay=true${startParam}`;
-    },
-  },
-  {
-    id: "vidnest",
-    name: "Server 2",
-    quality: "1080p / 4K HD",
-    speed: "VidNest Stream",
-    badge: "Fast HD",
     getUrl: (tmdbId, isTv, season, episode) => {
       return isTv
-        ? `https://vidnest.fun/tv/${tmdbId}/${season || 1}/${episode || 1}`
-        : `https://vidnest.fun/movie/${tmdbId}`;
-    },
-  },
-  {
-    id: "quantum",
-    name: "Server 3",
-    quality: "1080p Ultra HD / Auto-Skip",
-    speed: "CineSrc Multi-CDN",
-    badge: "Multi-Source",
-    getUrl: (tmdbId, isTv, season, episode, currentTime) => {
-      const startParam = currentTime && Number(currentTime) >= 15 ? `&t=${Math.floor(Number(currentTime))}` : "";
-      return isTv
-        ? `https://cinesrc.st/embed/tv/${tmdbId}?s=${season || 1}&e=${episode || 1}&color=%23ffffff&autoplay=true&autonext=true&autoskip=true${startParam}`
-        : `https://cinesrc.st/embed/movie/${tmdbId}?color=%23ffffff&autoplay=true&autoskip=true${startParam}`;
-    },
-  },
-  {
-    id: "vidrock",
-    name: "Server 4",
-    quality: "1080p Ultra HD",
-    speed: "VidRock Mirror",
-    badge: "Fast Mirror",
-    getUrl: (tmdbId, isTv, season, episode) => {
-      return isTv
-        ? `https://vidrock.net/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
-        : `https://vidrock.net/embed/movie/${tmdbId}`;
+        ? `https://player.vidqueen.st/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://player.vidqueen.st/embed/movie/${tmdbId}`;
     },
   },
   {
     id: "movies111",
-    name: "Server 5",
+    name: "Server 2",
     quality: "1080p / 4K Stream",
     speed: "111Movies CDN",
     badge: "Top Mirror",
@@ -173,83 +133,11 @@ const STREAM_SERVERS = [
     },
   },
   {
-    id: "animeembed",
-    name: "Server 6",
-    quality: "1080p Anime / Auto-Skip",
-    speed: "Zero-Ad Feed",
-    badge: "Anime Mirror",
-    getUrl: (tmdbId, isTv, season, episode, currentTime, anilistId) => {
-      const id = anilistId || "21701";
-      return `https://www.animeembed.com/embed/ani/${id}/${episode || 1}?track=sub&autoSkip=1&accent=ffffff`;
-    },
-  },
-  {
-    id: "framex",
-    name: "Server 7",
-    quality: "1080p / 4K Ultra HD",
-    speed: "Multi-CDN HLS",
-    badge: "Multi-CDN",
-    getUrl: (tmdbId, isTv, season, episode, currentTime) => {
-      const startParam = currentTime && Number(currentTime) >= 15 ? `&progress=${Math.floor(Number(currentTime))}` : "";
-      return isTv
-        ? `https://framextv.xyz/embed/${tmdbId}/${season || 1}/${episode || 1}?autoplay=1&muted=0${startParam}`
-        : `https://framextv.xyz/embed/${tmdbId}?autoplay=1&muted=0${startParam}`;
-    },
-  },
-  {
-    id: "ronin",
-    name: "Server 8",
-    quality: "1080p Anime / Sub & Dub",
-    speed: "High-Speed",
-    badge: "HD Mirror",
-    getUrl: (tmdbId, isTv, season, episode) => {
-      return isTv
-        ? `https://nontongo.win/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
-        : `https://nontongo.win/embed/movie/${tmdbId}`;
-    },
-  },
-  {
-    id: "pulse",
-    name: "Server 9",
-    quality: "1080p Mirror",
-    speed: "Buffer-Free",
-    badge: "Cloud Feed",
-    getUrl: (tmdbId, isTv, season, episode) => {
-      return isTv
-        ? `https://vidsrc.su/embed/tv/${tmdbId}/${season || 1}/${episode || 1}?ds_lang=en`
-        : `https://vidsrc.su/embed/movie/${tmdbId}?ds_lang=en`;
-    },
-  },
-  {
-    id: "legacy",
-    name: "Server 10",
-    quality: "1080p Classic",
-    speed: "Multi-Mirror Network",
-    badge: "Deep Catalog",
-    getUrl: (tmdbId, isTv, season, episode) => {
-      return isTv
-        ? `https://www.2embed.cc/embedtv/${tmdbId}&s=${season || 1}&e=${episode || 1}`
-        : `https://www.2embed.cc/embed/${tmdbId}`;
-    },
-  },
-  {
-    id: "vidqueen",
-    name: "Server 11",
-    quality: "1080p / 4K Backup",
-    speed: "VidQueen Edge",
-    badge: "Backup Mirror",
-    getUrl: (tmdbId, isTv, season, episode) => {
-      return isTv
-        ? `https://player.vidqueen.st/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
-        : `https://player.vidqueen.st/embed/movie/${tmdbId}`;
-    },
-  },
-  {
     id: "vidrift",
-    name: "Server 12",
-    quality: "1080p / 4K Backup",
+    name: "Server 2",
+    quality: "1080p / 4K UHD",
     speed: "Ultra CDN + Direct Download",
-    badge: "Backup Mirror",
+    badge: "Multi-Source",
     getUrl: (tmdbId, isTv, season, episode, currentTime, media, anilistId) => {
       const params = new URLSearchParams({
         brand: "CineVerse",
@@ -281,10 +169,10 @@ const STREAM_SERVERS = [
   },
   {
     id: "eclipse",
-    name: "Server 13",
-    quality: "1080p Backup HD",
-    speed: "VidFast Backup",
-    badge: "Backup Mirror",
+    name: "Server 3",
+    quality: "1080p Full HD",
+    speed: "Ultra Fast CDN",
+    badge: "Fast Mirror",
     getUrl: (tmdbId, isTv, season, episode, currentTime) => {
       const startParam = currentTime && Number(currentTime) >= 15 ? `?startAt=${Math.floor(Number(currentTime))}` : "";
       return isTv
@@ -293,8 +181,106 @@ const STREAM_SERVERS = [
     },
   },
   {
+    id: "animeembed",
+    name: "Server 4",
+    quality: "1080p Anime / Auto-Skip",
+    speed: "Zero-Ad Feed",
+    badge: "Anime Mirror",
+    getUrl: (tmdbId, isTv, season, episode, currentTime, anilistId) => {
+      const id = anilistId || "21701";
+      return `https://www.animeembed.com/embed/ani/${id}/${episode || 1}?track=sub&autoSkip=1&accent=ffffff`;
+    },
+  },
+  {
+    id: "quantum",
+    name: "Server 5",
+    quality: "1080p Ultra HD / Auto-Skip",
+    speed: "VIP Mirror",
+    badge: "VIP Stream",
+    getUrl: (tmdbId, isTv, season, episode, currentTime) => {
+      const startParam = currentTime && Number(currentTime) >= 15 ? `&t=${Math.floor(Number(currentTime))}` : "";
+      return isTv
+        ? `https://cinesrc.st/embed/tv/${tmdbId}?s=${season || 1}&e=${episode || 1}&color=%23ffffff&autoplay=true&autonext=true&autoskip=true${startParam}`
+        : `https://cinesrc.st/embed/movie/${tmdbId}?color=%23ffffff&autoplay=true&autoskip=true${startParam}`;
+    },
+  },
+  {
+    id: "framex",
+    name: "Server 6",
+    quality: "1080p / 4K Ultra HD",
+    speed: "Multi-CDN HLS",
+    badge: "Multi-CDN",
+    getUrl: (tmdbId, isTv, season, episode, currentTime) => {
+      const startParam = currentTime && Number(currentTime) >= 15 ? `&progress=${Math.floor(Number(currentTime))}` : "";
+      return isTv
+        ? `https://framextv.xyz/embed/${tmdbId}/${season || 1}/${episode || 1}?autoplay=1&muted=0${startParam}`
+        : `https://framextv.xyz/embed/${tmdbId}?autoplay=1&muted=0${startParam}`;
+    },
+  },
+  {
+    id: "ronin",
+    name: "Server 7",
+    quality: "1080p Anime / Sub & Dub",
+    speed: "High-Speed",
+    badge: "HD Mirror",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://nontongo.win/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://nontongo.win/embed/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "pulse",
+    name: "Server 8",
+    quality: "1080p Mirror",
+    speed: "Buffer-Free",
+    badge: "Cloud Feed",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vidsrc.su/embed/tv/${tmdbId}/${season || 1}/${episode || 1}?ds_lang=en`
+        : `https://vidsrc.su/embed/movie/${tmdbId}?ds_lang=en`;
+    },
+  },
+  {
+    id: "legacy",
+    name: "Server 9",
+    quality: "1080p Classic",
+    speed: "Multi-Mirror Network",
+    badge: "Deep Catalog",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://www.2embed.cc/embedtv/${tmdbId}&s=${season || 1}&e=${episode || 1}`
+        : `https://www.2embed.cc/embed/${tmdbId}`;
+    },
+  },
+  {
+    id: "vidnest",
+    name: "Server 10",
+    quality: "1080p / 4K HD",
+    speed: "VidNest Stream",
+    badge: "Clean HD",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vidnest.fun/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://vidnest.fun/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "vidlink",
+    name: "Server 11",
+    quality: "1080p / 4K Ultra",
+    speed: "VidLink Pro",
+    badge: "Ultra Clean",
+    getUrl: (tmdbId, isTv, season, episode, currentTime) => {
+      const startParam = currentTime && Number(currentTime) >= 15 ? `&startAt=${Math.floor(Number(currentTime))}` : "";
+      return isTv
+        ? `https://vidlink.pro/tv/${tmdbId}/${season || 1}/${episode || 1}?primaryColor=ffffff&secondaryColor=a1a1aa&autoplay=true${startParam}`
+        : `https://vidlink.pro/movie/${tmdbId}?primaryColor=ffffff&secondaryColor=a1a1aa&autoplay=true${startParam}`;
+    },
+  },
+  {
     id: "ythd",
-    name: "Server 14",
+    name: "Server 12",
     quality: "1080p / 4K Max",
     speed: "YTHD Edge",
     badge: "Max Feed",
@@ -302,6 +288,18 @@ const STREAM_SERVERS = [
       return isTv
         ? `https://ythd.org/embed/${tmdbId}/${season || 1}-${episode || 1}`
         : `https://ythd.org/embed/${tmdbId}`;
+    },
+  },
+  {
+    id: "vidrock",
+    name: "Server 13",
+    quality: "1080p Ultra HD",
+    speed: "VidRock Mirror",
+    badge: "Fast Mirror",
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vidrock.net/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://vidrock.net/embed/movie/${tmdbId}`;
     },
   },
   {
@@ -782,7 +780,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "streammafia",
-    name: "Server 54",
+    name: "Server 53",
     quality: "1080p Zero-Ad Stream",
     speed: "StreamMafia Node",
     badge: "Ad-Free",
@@ -1090,7 +1088,7 @@ const SERVERS_PER_PAGE = 4;
 // Current Server 59 -> Anime Server 5
 // Current Server 60 -> Anime Server 6
 const ANIME_SERVER_IDS = [
-  "vidlink",
+  "vidqueen",
   "reanime-hd1",
   "reanime-hd2",
   "anikoto-vidstream2",
@@ -1285,11 +1283,9 @@ function CineStreamPlayer({
     return LEGACY_SUB_SERVERS[0];
   });
   const [anilistId, setAnilistId] = useState(null);
-  const [anilistStatus, setAnilistStatus] = useState("idle"); // idle | loading | ready | error
   const [reanimeResolved, setReanimeResolved] = useState(null);
   const [anikotoResolved, setAnikotoResolved] = useState(null);
   const [anipmResolved, setAnipmResolved] = useState(null);
-  const [resolverRetryKey, setResolverRetryKey] = useState(0);
   const [resolvedImdbId, setResolvedImdbId] = useState(() => media?.imdbId || media?.imdb_id || "");
   const [reloadKey, setReloadKey] = useState(0);
   const [isChanging, setIsChanging] = useState(false);
@@ -1403,142 +1399,78 @@ function CineStreamPlayer({
     } catch {}
   }, []);
 
-  // Dynamic AniList ID resolution (anime titles only — eliminates 404s on movies/TV
-  // and filters by format + release year so commercials/shorts never match).
+  // Dynamic AniList ID resolution for AnimeEmbed (Server Kage)
   useEffect(() => {
-    const needsAnilist =
-      isAnimeTitle ||
-      activeServer?.id === "animeembed" ||
-      activeServer?.id === "reanime-hd1" ||
-      activeServer?.id === "reanime-hd2" ||
-      activeServer?.id?.startsWith("anipm-");
-
-    if (!needsAnilist || !media?.title) {
-      setAnilistId(null);
-      setAnilistStatus("idle");
-      return undefined;
-    }
-
+    if (!media?.title) return;
     const cleanTitle = media.title
       .replace(/\s*\(?\d{4}\)?$/g, "")
       .replace(/:\s*Season\s*\d+/gi, "")
       .trim();
-    const mediaYearNum = Number(
-      media?.year ||
-        (media?.release_date ? String(media.release_date).slice(0, 4) : "") ||
-        (media?.first_air_date ? String(media.first_air_date).slice(0, 4) : "") ||
-        0
-    );
-    const cacheKey = `cine_ani_v2_${isTv ? "tv" : "movie"}_${cleanTitle.toLowerCase()}_s${currSeason}_${mediaYearNum || 0}`;
+
+    const cacheKey = `cine_ani_id_${cleanTitle.toLowerCase()}_s${currSeason}`;
     try {
       const cached = sessionStorage.getItem(cacheKey);
       if (cached) {
         setAnilistId(cached);
-        setAnilistStatus("ready");
-        return undefined;
+        return;
       }
     } catch {
       // ignore
     }
 
     let active = true;
-    setAnilistId(null);
-    setAnilistStatus("loading");
-
     let searchTitle = cleanTitle;
-    if (isTv && currSeason > 1 && !searchTitle.toLowerCase().includes("season")) {
+    if (currSeason > 1 && !searchTitle.toLowerCase().includes("season")) {
       searchTitle = `${cleanTitle} Season ${currSeason}`;
     }
 
-    const formats = isTv ? ["TV", "TV_SHORT", "OVA", "ONA"] : ["MOVIE"];
-    const norm = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    const targetNorm = norm(cleanTitle);
-
-    const pickBest = (list, targetYear) => {
-      if (!Array.isArray(list) || list.length === 0) return null;
-      return list
-        .map((item) => {
-          const titles = [item?.title?.english, item?.title?.romaji, item?.title?.native]
-            .filter(Boolean)
-            .map(norm);
-          let score = 0;
-          if (titles.some((t) => t === targetNorm)) score += 100;
-          else if (titles.some((t) => t.startsWith(targetNorm) || targetNorm.startsWith(t))) score += 45;
-          if (targetYear > 0 && item?.seasonYear) {
-            const diff = Math.abs(Number(item.seasonYear) - targetYear);
-            if (diff === 0) score += 50;
-            else if (diff === 1) score += 25;
-            else if (diff >= 5) score -= 20;
-          }
-          score += Math.min(30, Math.log10((Number(item?.popularity) || 0) + 1) * 6);
-          return { item, score };
-        })
-        .sort((a, b) => b.score - a.score)[0]?.item;
-    };
-
-    const fetchAni = async (term) => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 6500);
-      try {
-        const res = await fetch("https://graphql.anilist.co", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({
-            query: `query ($search: String, $formats: [MediaFormat]) {
-              Page(perPage: 6) {
-                media(search: $search, type: ANIME, format_in: $formats, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
-                  id
-                  title { romaji english native }
-                  seasonYear
-                  popularity
-                  format
-                }
-              }
-            }`,
-            variables: { search: term, formats },
-          }),
-          signal: controller.signal,
-        });
-        if (!res.ok) return [];
-        const json = await res.json();
-        return json?.data?.Page?.media || [];
-      } finally {
-        clearTimeout(timer);
-      }
+    const fetchAni = (term) => {
+      return fetch("https://graphql.anilist.co", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: `query ($search: String) {
+            Media (search: $search, type: ANIME) {
+              id
+            }
+          }`,
+          variables: { search: term },
+        }),
+      }).then((res) => res.json());
     };
 
     fetchAni(searchTitle)
-      .then(async (list) => {
+      .then((json) => {
         if (!active) return;
-        let best = pickBest(list, isTv && currSeason > 1 ? 0 : mediaYearNum);
-        if (!best && searchTitle !== cleanTitle) {
-          const fallbackList = await fetchAni(cleanTitle);
-          if (!active) return;
-          best = pickBest(fallbackList, mediaYearNum);
-        }
-        if (best?.id) {
-          const idStr = String(best.id);
-          setAnilistId(idStr);
-          setAnilistStatus("ready");
+        const id = json?.data?.Media?.id;
+        if (id) {
+          setAnilistId(String(id));
           try {
-            sessionStorage.setItem(cacheKey, idStr);
+            sessionStorage.setItem(cacheKey, String(id));
           } catch {}
-        } else {
-          setAnilistStatus("error");
+        } else if (searchTitle !== cleanTitle) {
+          return fetchAni(cleanTitle).then((res2) => {
+            if (!active) return;
+            const fallbackId = res2?.data?.Media?.id;
+            if (fallbackId) {
+              setAnilistId(String(fallbackId));
+              try {
+                sessionStorage.setItem(cacheKey, String(fallbackId));
+              } catch {}
+            }
+          });
         }
       })
-      .catch(() => {
-        if (active) setAnilistStatus("error");
-      });
+      .catch(() => {});
 
     return () => {
       active = false;
     };
-  }, [media?.title, media?.year, media?.release_date, media?.first_air_date, isAnimeTitle, isTv, currSeason, activeServer?.id, resolverRetryKey]);
+  }, [media?.title, currSeason]);
 
   // Resolve ReAnime HD-1/HD-2 (Servers 56/57) FlixCloud embed links via the
-  // backend proxy, tracking explicit loading/ready/error state so we never
-  // frame the blocked reanime.cz homepage.
+  // backend proxy, keyed by server + AniList ID + episode so stale links
+  // from a previous title/episode are never reused.
   useEffect(() => {
     const serverName =
       activeServer?.id === "reanime-hd1"
@@ -1546,32 +1478,10 @@ function CineStreamPlayer({
         : activeServer?.id === "reanime-hd2"
         ? "HD-2"
         : null;
-    if (!serverName) return undefined;
+    if (!serverName || !anilistId) return undefined;
 
     const epNum = currEpisode || 1;
-    if (!anilistId) {
-      if (anilistStatus === "error") {
-        setReanimeResolved({
-          serverId: activeServer.id,
-          anilistId: "",
-          episode: epNum,
-          status: "error",
-          error: "Could not match this anime title on AniList.",
-          url: "",
-        });
-      }
-      return undefined;
-    }
-
     let active = true;
-    setReanimeResolved({
-      serverId: activeServer.id,
-      anilistId: String(anilistId),
-      episode: epNum,
-      status: "loading",
-      error: "",
-      url: "",
-    });
 
     getReanimeServers(anilistId, epNum)
       .then((servers) => {
@@ -1579,26 +1489,13 @@ function CineStreamPlayer({
         const entry =
           servers.find((s) => s.serverName === serverName && s.dataType === "sub") ||
           servers.find((s) => s.serverName === serverName);
-        if (entry?.dataLink) {
-          const sep = entry.dataLink.includes("?") ? "&" : "?";
-          setReanimeResolved({
-            serverId: activeServer.id,
-            anilistId: String(anilistId),
-            episode: epNum,
-            status: "ready",
-            error: "",
-            url: `${entry.dataLink}${sep}autoPlay=true&skI=false&skO=false`,
-          });
-        } else {
-          setReanimeResolved({
-            serverId: activeServer.id,
-            anilistId: String(anilistId),
-            episode: epNum,
-            status: "error",
-            error: "No stream available on this server for this episode.",
-            url: "",
-          });
-        }
+        const sep = entry?.dataLink?.includes("?") ? "&" : "?";
+        setReanimeResolved({
+          serverId: activeServer.id,
+          anilistId: String(anilistId),
+          episode: epNum,
+          url: entry?.dataLink ? `${entry.dataLink}${sep}autoPlay=true&skI=false&skO=false` : "",
+        });
       })
       .catch(() => {
         if (active) {
@@ -1606,8 +1503,6 @@ function CineStreamPlayer({
             serverId: activeServer.id,
             anilistId: String(anilistId),
             episode: epNum,
-            status: "error",
-            error: "Stream resolver timed out or could not be reached.",
             url: "",
           });
         }
@@ -1616,10 +1511,10 @@ function CineStreamPlayer({
     return () => {
       active = false;
     };
-  }, [activeServer?.id, anilistId, anilistStatus, currEpisode, resolverRetryKey]);
+  }, [activeServer?.id, anilistId, currEpisode]);
 
   // Resolve AniKoto servers (58-61) MegaPlay/VidTube embed links via the
-  // backend proxy, tracking explicit loading/ready/error state.
+  // backend proxy, keyed by server + title + season + episode.
   useEffect(() => {
     const serverName = activeServer?.anikotoServer;
     if (!serverName || !media?.title) return undefined;
@@ -1627,16 +1522,6 @@ function CineStreamPlayer({
     const epNum = currEpisode || 1;
     const seasonNum = currSeason || 1;
     let active = true;
-
-    setAnikotoResolved({
-      serverId: activeServer.id,
-      title: media.title,
-      season: seasonNum,
-      episode: epNum,
-      status: "loading",
-      error: "",
-      url: "",
-    });
 
     getAnikotoStreamUrl({
       title: media.title,
@@ -1646,26 +1531,13 @@ function CineStreamPlayer({
       lang: "sub",
     })
       .then((url) => {
-        if (!active) return;
-        if (url) {
+        if (active) {
           setAnikotoResolved({
             serverId: activeServer.id,
             title: media.title,
             season: seasonNum,
             episode: epNum,
-            status: "ready",
-            error: "",
-            url,
-          });
-        } else {
-          setAnikotoResolved({
-            serverId: activeServer.id,
-            title: media.title,
-            season: seasonNum,
-            episode: epNum,
-            status: "error",
-            error: "No stream available on this server for this episode.",
-            url: "",
+            url: url || "",
           });
         }
       })
@@ -1676,8 +1548,6 @@ function CineStreamPlayer({
             title: media.title,
             season: seasonNum,
             episode: epNum,
-            status: "error",
-            error: "Stream resolver timed out or could not be reached.",
             url: "",
           });
         }
@@ -1686,63 +1556,26 @@ function CineStreamPlayer({
     return () => {
       active = false;
     };
-  }, [activeServer?.id, activeServer?.anikotoServer, media?.title, currSeason, currEpisode, resolverRetryKey]);
+  }, [activeServer?.id, activeServer?.anikotoServer, media?.title, currSeason, currEpisode]);
 
   // Resolve AniPM Settlar servers (62/63) embed links via the backend proxy,
-  // tracking explicit loading/ready/error state.
+  // keyed by server + AniList ID + episode + language channel.
   useEffect(() => {
     const lang = activeServer?.anipmLang;
-    if (!lang) return undefined;
+    if (!lang || !anilistId) return undefined;
 
     const epNum = currEpisode || 1;
-    if (!anilistId) {
-      if (anilistStatus === "error") {
-        setAnipmResolved({
-          serverId: activeServer.id,
-          anilistId: "",
-          episode: epNum,
-          lang,
-          status: "error",
-          error: "Could not match this anime title on AniList.",
-          url: "",
-        });
-      }
-      return undefined;
-    }
-
     let active = true;
-    setAnipmResolved({
-      serverId: activeServer.id,
-      anilistId: String(anilistId),
-      episode: epNum,
-      lang,
-      status: "loading",
-      error: "",
-      url: "",
-    });
 
     getAnipmEmbedUrl(anilistId, epNum, lang)
       .then((url) => {
-        if (!active) return;
-        if (url) {
+        if (active) {
           setAnipmResolved({
             serverId: activeServer.id,
             anilistId: String(anilistId),
             episode: epNum,
             lang,
-            status: "ready",
-            error: "",
-            url,
-          });
-        } else {
-          setAnipmResolved({
-            serverId: activeServer.id,
-            anilistId: String(anilistId),
-            episode: epNum,
-            lang,
-            status: "error",
-            error: "No stream available on this server for this episode.",
-            url: "",
+            url: url || "",
           });
         }
       })
@@ -1753,8 +1586,6 @@ function CineStreamPlayer({
             anilistId: String(anilistId),
             episode: epNum,
             lang,
-            status: "error",
-            error: "Stream resolver timed out or could not be reached.",
             url: "",
           });
         }
@@ -1763,7 +1594,7 @@ function CineStreamPlayer({
     return () => {
       active = false;
     };
-  }, [activeServer?.id, activeServer?.anipmLang, anilistId, anilistStatus, currEpisode, resolverRetryKey]);
+  }, [activeServer?.id, activeServer?.anipmLang, anilistId, currEpisode]);
 
   // Resolve IMDb ID from TMDB external_ids if not already provided on media (for Hdmovies / Primesrc / Jade)
   useEffect(() => {
@@ -2503,33 +2334,6 @@ function CineStreamPlayer({
     );
   }
 
-  const isReanimeServer =
-    activeServer.id === "reanime-hd1" || activeServer.id === "reanime-hd2";
-  const isAnikotoServer = Boolean(activeServer.id?.startsWith("anikoto-"));
-  const isAnipmServer = Boolean(activeServer.id?.startsWith("anipm-"));
-  const isAsyncResolverServer = isReanimeServer || isAnikotoServer || isAnipmServer;
-
-  const activeAsyncState = isReanimeServer
-    ? reanimeResolved?.serverId === activeServer.id &&
-      reanimeResolved?.episode === (currEpisode || 1) &&
-      (reanimeResolved?.anilistId === String(anilistId || "") || reanimeResolved?.status === "error")
-      ? reanimeResolved
-      : { status: "loading", url: "", error: "" }
-    : isAnikotoServer
-    ? anikotoResolved?.serverId === activeServer.id &&
-      anikotoResolved?.title === media?.title &&
-      anikotoResolved?.season === (currSeason || 1) &&
-      anikotoResolved?.episode === (currEpisode || 1)
-      ? anikotoResolved
-      : { status: "loading", url: "", error: "" }
-    : isAnipmServer
-    ? anipmResolved?.serverId === activeServer.id &&
-      anipmResolved?.episode === (currEpisode || 1) &&
-      (anipmResolved?.anilistId === String(anilistId || "") || anipmResolved?.status === "error")
-      ? anipmResolved
-      : { status: "loading", url: "", error: "" }
-    : null;
-
   const embedUrl = activeServer.id === "legacy"
     ? legacySubServer.getUrl(tmdbId, isTv, currSeason, currEpisode)
     : activeServer.id === "quantum"
@@ -2538,10 +2342,28 @@ function CineStreamPlayer({
     ? animeEmbedSubServer.getUrl(anilistId || "21701", currEpisode)
     : activeServer.id === "framex"
     ? framexSubServer.getUrl(tmdbId, isTv, currSeason, currEpisode)
-    : isAsyncResolverServer
-    ? activeAsyncState?.status === "ready"
-      ? activeAsyncState.url
-      : ""
+    : activeServer.id === "reanime-hd1" || activeServer.id === "reanime-hd2"
+    ? reanimeResolved?.serverId === activeServer.id &&
+      reanimeResolved?.anilistId === String(anilistId || "") &&
+      reanimeResolved?.episode === (currEpisode || 1) &&
+      reanimeResolved.url
+      ? reanimeResolved.url
+      : activeServer.getUrl()
+    : activeServer.id?.startsWith("anikoto-")
+    ? anikotoResolved?.serverId === activeServer.id &&
+      anikotoResolved?.title === media?.title &&
+      anikotoResolved?.season === (currSeason || 1) &&
+      anikotoResolved?.episode === (currEpisode || 1) &&
+      anikotoResolved.url
+      ? anikotoResolved.url
+      : activeServer.getUrl()
+    : activeServer.id?.startsWith("anipm-")
+    ? anipmResolved?.serverId === activeServer.id &&
+      anipmResolved?.anilistId === String(anilistId || "") &&
+      anipmResolved?.episode === (currEpisode || 1) &&
+      anipmResolved.url
+      ? anipmResolved.url
+      : activeServer.getUrl()
     : activeServer.getUrl(
         tmdbId,
         isTv,
@@ -2551,12 +2373,6 @@ function CineStreamPlayer({
         resolvedImdbId ? { ...media, imdbId: resolvedImdbId } : media,
         anilistId
       );
-
-  const handleTryNextServer = () => {
-    if (visibleServers.length < 2) return;
-    const nextIdx = (activeServerIndex + 1) % visibleServers.length;
-    handleSelectServer(visibleServers[nextIdx]);
-  };
 
   return (
     <div className={`cine-stream-container cine-theater-root ${drawerOpen ? "drawer-is-open" : ""}`}>
@@ -2637,64 +2453,18 @@ function CineStreamPlayer({
             </div>
           )}
 
-          {isAsyncResolverServer && !embedUrl ? (
-            <div className="cine-resolver-state" role="status" aria-live="polite">
-              {activeAsyncState?.status === "error" ? (
-                <>
-                  <AlertCircle size={34} className="cine-resolver-icon is-error" aria-hidden="true" />
-                  <h3>Server {activeServerIndex + 1} couldn't load</h3>
-                  <p>{activeAsyncState.error || "This server isn't responding for this title."}</p>
-                  <div className="cine-resolver-actions">
-                    <button
-                      type="button"
-                      className="cine-resolver-btn"
-                      onClick={() => setResolverRetryKey((k) => k + 1)}
-                    >
-                      <RefreshCw size={14} aria-hidden="true" />
-                      <span>Retry</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="cine-resolver-btn is-primary"
-                      onClick={handleTryNextServer}
-                    >
-                      <SkipForward size={14} aria-hidden="true" />
-                      <span>Try Next Server</span>
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <Loader2 size={36} className="cv-spin-loader cine-resolver-spinner" aria-hidden="true" />
-                  <h3>Resolving stream on Server {activeServerIndex + 1}…</h3>
-                  <p>Preparing {activeServer.badge || activeServer.speed || "stream source"}</p>
-                  {visibleServers.length > 1 && (
-                    <button
-                      type="button"
-                      className="cine-resolver-btn"
-                      onClick={handleTryNextServer}
-                    >
-                      <SkipForward size={14} aria-hidden="true" />
-                      <span>Try Next Server</span>
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          ) : (
-            <iframe
-              key={`${activeServer.id}-${activeServer.id === "legacy" ? legacySubServer.id : activeServer.id === "quantum" ? quantumSubServer.id : activeServer.id === "animeembed" ? `${animeEmbedSubServer.id}-${anilistId}` : ""}-${reloadKey}-${tmdbId}-${isTv ? `${currSeason}-${currEpisode}` : "movie"}`}
-              ref={iframeRef}
-              className="cine-stream-iframe"
-              src={embedUrl}
-              title={`Cinema Stream - ${activeServer.name} (${media?.title || "Movie"})`}
-              allow="autoplay *; encrypted-media *; picture-in-picture *; presentation *; fullscreen *; display-capture *; accelerometer *; gyroscope *"
-              allowFullScreen={true}
-              webkitallowfullscreen="true"
-              mozallowfullscreen="true"
-              referrerPolicy="origin-when-cross-origin"
-            />
-          )}
+          <iframe
+            key={`${activeServer.id}-${activeServer.id === "legacy" ? legacySubServer.id : activeServer.id === "quantum" ? quantumSubServer.id : activeServer.id === "animeembed" ? `${animeEmbedSubServer.id}-${anilistId}` : ""}-${reloadKey}-${tmdbId}-${isTv ? `${currSeason}-${currEpisode}` : "movie"}`}
+            ref={iframeRef}
+            className="cine-stream-iframe"
+            src={embedUrl}
+            title={`Cinema Stream - ${activeServer.name} (${media?.title || "Movie"})`}
+            allow="autoplay *; encrypted-media *; picture-in-picture *; presentation *; fullscreen *; display-capture *; accelerometer *; gyroscope *"
+            allowFullScreen={true}
+            webkitallowfullscreen="true"
+            mozallowfullscreen="true"
+            referrerPolicy="origin-when-cross-origin"
+          />
         </div>
 
         {/* QUIET FLOATING BACK / CLOSE BUTTON */}
