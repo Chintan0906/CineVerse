@@ -1094,6 +1094,9 @@ const ANIME_SERVER_IDS = [
   "anikoto-vidstream2",
   "anikoto-hd2",
   "anikoto-vidstream1",
+  "anikoto-vidplay",
+  "anipm-settlar-sub",
+  "anipm-settlar-dub",
 ];
 
 function isAnimeMedia(media) {
@@ -1286,6 +1289,10 @@ function CineStreamPlayer({
   const [reanimeResolved, setReanimeResolved] = useState(null);
   const [anikotoResolved, setAnikotoResolved] = useState(null);
   const [anipmResolved, setAnipmResolved] = useState(null);
+  // The embed iframe is only mounted after the viewer presses Play inside
+  // the player, so no streaming server loads when the player first opens.
+  const [primedFor, setPrimedFor] = useState(null);
+  const playerPrimed = primedFor?.tmdbId === tmdbId && primedFor?.isTv === isTv;
   const [resolvedImdbId, setResolvedImdbId] = useState(() => media?.imdbId || media?.imdb_id || "");
   const [reloadKey, setReloadKey] = useState(0);
   const [isChanging, setIsChanging] = useState(false);
@@ -2325,16 +2332,12 @@ function CineStreamPlayer({
     }
   };
 
-  if (!tmdbId || !/^\d+$/.test(tmdbId)) {
-    return (
-      <div className="cine-stream-empty">
-        <Film size={36} />
-        <p>This title does not have a valid TMDB ID for playback.</p>
-      </div>
-    );
-  }
-
-  const embedUrl = activeServer.id === "legacy"
+  // Memoized so unrelated re-renders (playback time updates, drawer state)
+  // never recompute a new src string and reload the embed iframe. The guard
+  // returns "" until a valid TMDB id is present (checked again below).
+  const embedUrl = useMemo(() => {
+    if (!tmdbId || !/^\d+$/.test(tmdbId)) return "";
+    return activeServer.id === "legacy"
     ? legacySubServer.getUrl(tmdbId, isTv, currSeason, currEpisode)
     : activeServer.id === "quantum"
     ? quantumSubServer.getUrl(tmdbId, isTv, currSeason, currEpisode)
@@ -2373,6 +2376,33 @@ function CineStreamPlayer({
         resolvedImdbId ? { ...media, imdbId: resolvedImdbId } : media,
         anilistId
       );
+  }, [
+    activeServer,
+    legacySubServer,
+    quantumSubServer,
+    animeEmbedSubServer,
+    framexSubServer,
+    tmdbId,
+    isTv,
+    currSeason,
+    currEpisode,
+    serverStartTime,
+    resolvedImdbId,
+    media,
+    anilistId,
+    reanimeResolved,
+    anikotoResolved,
+    anipmResolved,
+  ]);
+
+  if (!tmdbId || !/^\d+$/.test(tmdbId)) {
+    return (
+      <div className="cine-stream-empty">
+        <Film size={36} />
+        <p>This title does not have a valid TMDB ID for playback.</p>
+      </div>
+    );
+  }
 
   return (
     <div className={`cine-stream-container cine-theater-root ${drawerOpen ? "drawer-is-open" : ""}`}>
@@ -2453,18 +2483,38 @@ function CineStreamPlayer({
             </div>
           )}
 
-          <iframe
-            key={`${activeServer.id}-${activeServer.id === "legacy" ? legacySubServer.id : activeServer.id === "quantum" ? quantumSubServer.id : activeServer.id === "animeembed" ? `${animeEmbedSubServer.id}-${anilistId}` : ""}-${reloadKey}-${tmdbId}-${isTv ? `${currSeason}-${currEpisode}` : "movie"}`}
-            ref={iframeRef}
-            className="cine-stream-iframe"
-            src={embedUrl}
-            title={`Cinema Stream - ${activeServer.name} (${media?.title || "Movie"})`}
-            allow="autoplay *; encrypted-media *; picture-in-picture *; presentation *; fullscreen *; display-capture *; accelerometer *; gyroscope *"
-            allowFullScreen={true}
-            webkitallowfullscreen="true"
-            mozallowfullscreen="true"
-            referrerPolicy="origin-when-cross-origin"
-          />
+          {!playerPrimed ? (
+            <button
+              type="button"
+              className="cine-player-primed"
+              onClick={() => setPrimedFor({ tmdbId, isTv })}
+              aria-label={`Play ${media?.title || "title"} on ${activeServer.name}`}
+              style={
+                drawerPreviewImg
+                  ? { backgroundImage: `url("${drawerPreviewImg}")` }
+                  : undefined
+              }
+            >
+              <span className="cine-player-primed-play">
+                <Play size={34} fill="currentColor" aria-hidden="true" />
+              </span>
+              <span className="cine-player-primed-label">Play on {activeServer.name}</span>
+            </button>
+          ) : (
+            <iframe
+              key={`${activeServer.id}-${activeServer.id === "legacy" ? legacySubServer.id : activeServer.id === "quantum" ? quantumSubServer.id : activeServer.id === "animeembed" ? `${animeEmbedSubServer.id}-${anilistId}` : ""}-${reloadKey}-${tmdbId}-${isTv ? `${currSeason}-${currEpisode}` : "movie"}`}
+              ref={iframeRef}
+              className="cine-stream-iframe"
+              src={embedUrl}
+              loading="lazy"
+              title={`Cinema Stream - ${activeServer.name} (${media?.title || "Movie"})`}
+              allow="autoplay *; encrypted-media *; picture-in-picture *; presentation *; fullscreen *; display-capture *; accelerometer *; gyroscope *"
+              allowFullScreen={true}
+              webkitallowfullscreen="true"
+              mozallowfullscreen="true"
+              referrerPolicy="origin-when-cross-origin"
+            />
+          )}
         </div>
 
         {/* QUIET FLOATING BACK / CLOSE BUTTON */}

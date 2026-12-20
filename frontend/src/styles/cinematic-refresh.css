@@ -9619,6 +9619,61 @@ body {
   display: block;
 }
 
+/* Play-first overlay: no server iframe mounts until the viewer presses Play */
+.cine-player-primed {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background-color: #000000;
+  background-size: cover;
+  background-position: center;
+  color: #ffffff;
+}
+
+.cine-player-primed::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.cine-player-primed > * {
+  position: relative;
+  z-index: 1;
+}
+
+.cine-player-primed-play {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #e10600, #a30500);
+  box-shadow: 0 14px 36px rgba(225, 6, 0, 0.45);
+  transition: transform 180ms ease, filter 180ms ease;
+}
+
+.cine-player-primed:hover .cine-player-primed-play {
+  transform: scale(1.08);
+  filter: brightness(1.12);
+}
+
+.cine-player-primed-label {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+
 /* Loading / restoring fallback */
 .cine-theater-restoring {
   position: relative;
