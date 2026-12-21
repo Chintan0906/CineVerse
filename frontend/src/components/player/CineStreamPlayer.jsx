@@ -117,18 +117,9 @@ const STREAM_SERVERS = [
     speed: "VidQueen Edge",
     badge: "Recommended",
     getUrl: (tmdbId, isTv, season, episode) => {
-      const params = new URLSearchParams({
-        autoplay: "true",
-        primarycolor: "e50914",
-        secondarycolor: "ede7dc",
-        iconcolor: "ffffff",
-        q: "2160",
-      });
-      if (isTv) {
-        params.set("autonext", "true");
-        return `https://vidqueen.st/embed/tv/${tmdbId}/${season || 1}/${episode || 1}?${params.toString()}`;
-      }
-      return `https://vidqueen.st/embed/movie/${tmdbId}?${params.toString()}`;
+      return isTv
+        ? `https://player.vidqueen.st/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://player.vidqueen.st/embed/movie/${tmdbId}`;
     },
   },
   {
@@ -1944,37 +1935,19 @@ function CineStreamPlayer({
   useEffect(() => {
     let lastSavedAt = 0;
     let bingeDuration = 0;
-    let vidqueenSeekApplied = false;
     const handleMessage = (event) => {
       if (event.source !== iframeRef.current?.contentWindow) {
         return;
       }
 
-      // 1. VidQueen (vidqueen.st), VidLink.pro & VidFast (Server Eclipse) messages
+      // 1. VidLink.pro & VidFast (Server Eclipse) messages
       if (
-        event.origin === "https://vidqueen.st" ||
         event.origin === "https://vidlink.pro" ||
         event.origin?.includes("vidfast") ||
         event.data?.type === "PLAYER_EVENT"
       ) {
         const playerEvent = event.data?.type === "PLAYER_EVENT" ? event.data.data : null;
         if (!playerEvent) return;
-
-        // Resume seek for VidQueen once playback starts when resuming >= 15s
-        if (
-          event.origin === "https://vidqueen.st" &&
-          !vidqueenSeekApplied &&
-          (playerEvent.event === "play" || playerEvent.event === "timeupdate") &&
-          Number(serverStartTime) >= 15
-        ) {
-          vidqueenSeekApplied = true;
-          try {
-            iframeRef.current?.contentWindow?.postMessage(
-              { type: "SET_TIME", time: Math.floor(Number(serverStartTime)) },
-              "https://vidqueen.st"
-            );
-          } catch {}
-        }
 
         if (playerEvent.event === "timeupdate" && typeof playerEvent.currentTime === "number") {
           setCurrentPlayTime(playerEvent.currentTime);
@@ -2209,7 +2182,7 @@ function CineStreamPlayer({
 
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [currSeason, currEpisode, onEpisodeChange, onSeasonChange, serverStartTime]);
+  }, [currSeason, currEpisode, onEpisodeChange, onSeasonChange]);
 
   // Fallback timer for custom subtitles on servers without postMessage
   useEffect(() => {
