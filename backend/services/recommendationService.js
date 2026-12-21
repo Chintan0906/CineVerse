@@ -5,7 +5,10 @@ const UserActivity = require("../models/UserActivity");
 const tmdbService = require("./tmdbService");
 
 const databasePath =
-  process.env.DATABASE_PATH || path.join(__dirname, "..", "data", "cineverse.sqlite");
+  process.env.DATABASE_PATH ||
+  (process.env.VERCEL
+    ? path.join("/tmp", "cineverse.sqlite")
+    : path.join(__dirname, "..", "data", "cineverse.sqlite"));
 fs.mkdirSync(path.dirname(databasePath), { recursive: true });
 
 const db = new DatabaseSync(databasePath);

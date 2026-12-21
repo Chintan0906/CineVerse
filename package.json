@@ -1,0 +1,24 @@
+{
+  "name": "cineverse",
+  "private": true,
+  "version": "1.0.0",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "install:all": "npm install && npm --prefix backend install && npm --prefix frontend install",
+    "build": "npm --prefix frontend run build",
+    "start": "node backend/src/server.js"
+  },
+  "dependencies": {
+    "@consumet/extensions": "^1.8.8",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.8",
+    "express": "^5.3.0",
+    "mongodb": "^6.8.0",
+    "mongoose": "^9.12.1",
+    "undici": "^8.12.2"
+  }
+}

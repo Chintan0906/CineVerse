@@ -5,7 +5,11 @@ const { promisify } = require("node:util");
 const { DatabaseSync } = require("node:sqlite");
 
 const scrypt = promisify(crypto.scrypt);
-const databasePath = process.env.DATABASE_PATH || path.join(__dirname, "..", "data", "cineverse.sqlite");
+const databasePath =
+  process.env.DATABASE_PATH ||
+  (process.env.VERCEL
+    ? path.join("/tmp", "cineverse.sqlite")
+    : path.join(__dirname, "..", "data", "cineverse.sqlite"));
 fs.mkdirSync(path.dirname(databasePath), { recursive: true });
 
 const database = new DatabaseSync(databasePath);
