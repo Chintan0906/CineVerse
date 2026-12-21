@@ -90,7 +90,14 @@ router.get("/reanime/:anilistId/:episode", async (req, res) => {
   try {
     const upstream = await fetchWithTimeout(
       `https://reanime.cz/api/flix/${anilistId}/${eNum}${mal}`,
-      { headers: { Accept: "application/json" } }
+      {
+        headers: {
+          Accept: "application/json",
+          Referer: "https://reanime.cz/",
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+        },
+      }
     );
 
     if (!upstream.ok) {

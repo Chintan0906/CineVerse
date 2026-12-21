@@ -13,7 +13,13 @@ async function fetchJson(url) {
   const timer = setTimeout(() => controller.abort(), ANIPM_TIMEOUT_MS);
   try {
     const response = await fetch(url, {
-      headers: { Accept: "application/json", Referer: `${ANIPM_BASE}/` },
+      headers: {
+        Accept: "application/json",
+        Origin: ANIPM_BASE,
+        Referer: `${ANIPM_BASE}/`,
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+      },
       signal: controller.signal,
     });
     if (!response.ok) {
