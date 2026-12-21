@@ -897,6 +897,20 @@ const STREAM_SERVERS = [
         : `https://vidbolt.st/movie/${tmdbId}?theme=E50914&autoPlay=true`;
     },
   },
+  {
+    id: "vidstuck",
+    name: "Server 62",
+    quality: "1080p HD Stream",
+    speed: "RedFlix · Vidstuck Embed",
+    badge: "Vidstuck",
+    // Vidstuck server from RedFlix (redflix.club), observed via REA on its
+    // play pages: vidstuck.cc embeds keyed directly by TMDB id.
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vidstuck.cc/embed/tv/${tmdbId}/${season || 1}/${episode || 1}?color=E50914`
+        : `https://vidstuck.cc/embed/movie/${tmdbId}?color=E50914`;
+    },
+  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
