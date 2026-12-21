@@ -883,6 +883,20 @@ const STREAM_SERVERS = [
     anikotoServer: "VidPlay",
     getUrl: () => "https://anikototv.bz/",
   },
+  {
+    id: "redflix",
+    name: "Server 61",
+    quality: "1080p HD Stream",
+    speed: "RedFlix · VidBolt Embed",
+    badge: "Redflix",
+    // RedFlix (redflix.club) default server, observed via REA on its play
+    // pages: vidbolt.st embeds keyed directly by TMDB id.
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vidbolt.st/tv/${tmdbId}/${season || 1}/${episode || 1}?theme=E50914&autoPlay=true`
+        : `https://vidbolt.st/movie/${tmdbId}?theme=E50914&autoPlay=true`;
+    },
+  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
