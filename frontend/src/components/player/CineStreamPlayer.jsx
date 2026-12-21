@@ -40,7 +40,6 @@ import {
   getMovieRecommendations,
   getReanimeServers,
   getAnikotoStreamUrl,
-  getAnipmEmbedUrl,
 } from "../../services/movieService";
 
 // Robust SRT & WebVTT Subtitle Parser
@@ -884,27 +883,6 @@ const STREAM_SERVERS = [
     anikotoServer: "VidPlay",
     getUrl: () => "https://anikototv.bz/",
   },
-  {
-    id: "anipm-settlar-sub",
-    name: "Server 61",
-    quality: "1080p Anime",
-    speed: "AniPM · Settlar Embed",
-    badge: "Settlar SUB",
-    anipmLang: "sub",
-    // AniPM resolves episodes server-side (playback-bootstrap ->
-    // settlar/session) to a signed embed.settlar.io embed URL; the player
-    // resolves it asynchronously via the backend /api/stream/anipm proxy.
-    getUrl: () => "https://anipm.pk/",
-  },
-  {
-    id: "anipm-settlar-dub",
-    name: "Server 62",
-    quality: "1080p Anime",
-    speed: "AniPM · Settlar Embed",
-    badge: "Settlar DUB",
-    anipmLang: "dub",
-    getUrl: () => "https://anipm.pk/",
-  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
@@ -1287,7 +1265,6 @@ function CineStreamPlayer({
   const [anilistStatus, setAnilistStatus] = useState("idle"); // idle | loading | ready | error
   const [reanimeResolved, setReanimeResolved] = useState(null);
   const [anikotoResolved, setAnikotoResolved] = useState(null);
-  const [anipmResolved, setAnipmResolved] = useState(null);
   const [resolverRetryKey, setResolverRetryKey] = useState(0);
   const [resolvedImdbId, setResolvedImdbId] = useState(() => media?.imdbId || media?.imdb_id || "");
   const [reloadKey, setReloadKey] = useState(0);
@@ -1409,8 +1386,7 @@ function CineStreamPlayer({
       isAnimeTitle ||
       activeServer?.id === "animeembed" ||
       activeServer?.id === "reanime-hd1" ||
-      activeServer?.id === "reanime-hd2" ||
-      activeServer?.id?.startsWith("anipm-");
+      activeServer?.id === "reanime-hd2";
 
     if (!needsAnilist || !media?.title) {
       setAnilistId(null);
@@ -1686,83 +1662,6 @@ function CineStreamPlayer({
       active = false;
     };
   }, [activeServer?.id, activeServer?.anikotoServer, media?.title, currSeason, currEpisode, resolverRetryKey]);
-
-  // Resolve AniPM Settlar servers (62/63) embed links via the backend proxy,
-  // tracking explicit loading/ready/error state.
-  useEffect(() => {
-    const lang = activeServer?.anipmLang;
-    if (!lang) return undefined;
-
-    const epNum = currEpisode || 1;
-    if (!anilistId) {
-      if (anilistStatus === "error") {
-        setAnipmResolved({
-          serverId: activeServer.id,
-          anilistId: "",
-          episode: epNum,
-          lang,
-          status: "error",
-          error: "Could not match this anime title on AniList.",
-          url: "",
-        });
-      }
-      return undefined;
-    }
-
-    let active = true;
-    setAnipmResolved({
-      serverId: activeServer.id,
-      anilistId: String(anilistId),
-      episode: epNum,
-      lang,
-      status: "loading",
-      error: "",
-      url: "",
-    });
-
-    getAnipmEmbedUrl(anilistId, epNum, lang)
-      .then((url) => {
-        if (!active) return;
-        if (url) {
-          setAnipmResolved({
-            serverId: activeServer.id,
-            anilistId: String(anilistId),
-            episode: epNum,
-            lang,
-            status: "ready",
-            error: "",
-            url,
-          });
-        } else {
-          setAnipmResolved({
-            serverId: activeServer.id,
-            anilistId: String(anilistId),
-            episode: epNum,
-            lang,
-            status: "error",
-            error: "No stream available on this server for this episode.",
-            url: "",
-          });
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setAnipmResolved({
-            serverId: activeServer.id,
-            anilistId: String(anilistId),
-            episode: epNum,
-            lang,
-            status: "error",
-            error: "Stream resolver timed out or could not be reached.",
-            url: "",
-          });
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [activeServer?.id, activeServer?.anipmLang, anilistId, anilistStatus, currEpisode, resolverRetryKey]);
 
   // Resolve IMDb ID from TMDB external_ids if not already provided on media (for Hdmovies / Primesrc / Jade)
   useEffect(() => {
@@ -2505,8 +2404,7 @@ function CineStreamPlayer({
   const isReanimeServer =
     activeServer.id === "reanime-hd1" || activeServer.id === "reanime-hd2";
   const isAnikotoServer = Boolean(activeServer.id?.startsWith("anikoto-"));
-  const isAnipmServer = Boolean(activeServer.id?.startsWith("anipm-"));
-  const isAsyncResolverServer = isReanimeServer || isAnikotoServer || isAnipmServer;
+  const isAsyncResolverServer = isReanimeServer || isAnikotoServer;
 
   const activeAsyncState = isReanimeServer
     ? reanimeResolved?.serverId === activeServer.id &&
@@ -2520,12 +2418,6 @@ function CineStreamPlayer({
       anikotoResolved?.season === (currSeason || 1) &&
       anikotoResolved?.episode === (currEpisode || 1)
       ? anikotoResolved
-      : { status: "loading", url: "", error: "" }
-    : isAnipmServer
-    ? anipmResolved?.serverId === activeServer.id &&
-      anipmResolved?.episode === (currEpisode || 1) &&
-      (anipmResolved?.anilistId === String(anilistId || "") || anipmResolved?.status === "error")
-      ? anipmResolved
       : { status: "loading", url: "", error: "" }
     : null;
 

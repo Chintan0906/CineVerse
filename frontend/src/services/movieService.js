@@ -1044,22 +1044,6 @@ export async function getAnikotoStreamUrl({ title, season, episode, serverName, 
   return "";
 }
 
-export async function getAnipmEmbedUrl(anilistId, episode, lang) {
-  if (!anilistId) return "";
-  try {
-    const response = await fetch(
-      `${API_BASE_URL}/stream/anipm/${encodeURIComponent(anilistId)}/${encodeURIComponent(episode || 1)}?lang=${lang === "dub" ? "dub" : "sub"}`
-    );
-    if (response.ok) {
-      const result = await response.json();
-      return result?.data?.embedUrl || "";
-    }
-  } catch {
-    return "";
-  }
-  return "";
-}
-
 export async function getCuratedRecommendations() {
   try {
     const response = await fetch(`${API_BASE_URL}/recommendations/curated`, {
