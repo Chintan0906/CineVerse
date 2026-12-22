@@ -911,6 +911,48 @@ const STREAM_SERVERS = [
         : `https://vidstuck.cc/embed/movie/${tmdbId}?color=E50914`;
     },
   },
+  {
+    id: "vidly",
+    name: "Server 63",
+    quality: "1080p HD Stream",
+    speed: "RedFlix · Vidly Embed",
+    badge: "Vidly",
+    // Vidly server from RedFlix (redflix.club), observed via REA on its
+    // play pages: vidly.pro embeds keyed directly by TMDB id.
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vidly.pro/tv/${tmdbId}/${season || 1}/${episode || 1}?color=e50914`
+        : `https://vidly.pro/movie/${tmdbId}?color=e50914`;
+    },
+  },
+  {
+    id: "screenscape",
+    name: "Server 64",
+    quality: "1080p HD Stream",
+    speed: "RedFlix · Screenscape Embed",
+    badge: "Hindi",
+    // Hindi server from RedFlix (redflix.club), observed via REA on its
+    // play pages: web.screenscape.fun embeds keyed by TMDB id + language.
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://web.screenscape.fun/embed?tmdb=${tmdbId}&type=tv&season=${season || 1}&episode=${episode || 1}&lan=hindi`
+        : `https://web.screenscape.fun/embed?tmdb=${tmdbId}&type=movie&lan=hindi`;
+    },
+  },
+  {
+    id: "playapi",
+    name: "Server 65",
+    quality: "1080p HD Stream",
+    speed: "RedFlix · PlayAPI Embed",
+    badge: "Hindi 2",
+    // Hindi 2 server from RedFlix (redflix.club), observed via REA on its
+    // play pages: playapi.cyou embeds keyed directly by TMDB id.
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://playapi.cyou/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://playapi.cyou/movie/${tmdbId}`;
+    },
+  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
