@@ -16,6 +16,7 @@ const {
   searchOttCatalog,
 } = require("../../services/tmdbService");
 const { requestMovieReels } = require("../../services/kinoCheckService");
+const { getTitleFacts } = require("../../services/omdbService");
 
 // GET /api/movies/netflix
 // Return curated Netflix categories (Top 10, Trending, Action, Sci-Fi, etc.)
@@ -180,6 +181,23 @@ router.get("/ott/:slug", async (req, res) => {
   } catch (error) {
     console.error("OTT catalogue error:", error.message);
     res.status(404).json({ success: false, message: error.message || "OTT platform not found." });
+  }
+});
+
+// GET /api/movies/facts/:imdbId
+// IMDb / Rotten Tomatoes / Metacritic scores, awards and box office via OMDb
+router.get("/facts/:imdbId", async (req, res) => {
+  const imdbId = String(req.params.imdbId || "");
+  if (!/^tt\d{5,10}$/.test(imdbId)) {
+    return res.status(400).json({ success: false, message: "Invalid IMDb ID." });
+  }
+  try {
+    const data = await getTitleFacts(imdbId);
+    res.set("Cache-Control", "public, max-age=3600");
+    res.json({ success: true, data });
+  } catch (error) {
+    console.error("OMDb facts error:", error.message);
+    res.status(502).json({ success: false, message: "Unable to load ratings and awards." });
   }
 });
 

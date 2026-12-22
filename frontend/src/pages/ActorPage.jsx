@@ -1,6 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Calendar, Film, MapPin, Sparkles, Tv, User, UserCheck, UserPlus } from "lucide-react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import {
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  Film,
+  LayoutGrid,
+  ListTree,
+  MapPin,
+  Sparkles,
+  Tv,
+  User,
+  UserCheck,
+  UserPlus,
+} from "lucide-react";
 
 import MovieCard from "../components/movie/MovieCard";
 import Footer from "../components/layout/Footer";
@@ -12,6 +25,17 @@ import {
 import { useLibrary } from "../hooks/useLibrary";
 import { useToast } from "../context/ToastContext";
 import { useHeroScrollBackdrop } from "../hooks/useHeroScrollBackdrop";
+import { buildSeenIdSet } from "../components/social/socialUtils";
+import "../styles/feature-social.css";
+
+/** Release year for timeline grouping; prefers a raw date field when the credit carries one. */
+function creditYear(credit) {
+  const raw = credit?.releaseDate || credit?.release_date || credit?.firstAirDate || credit?.first_air_date || "";
+  const fromRaw = String(raw).slice(0, 4);
+  if (/^\d{4}$/.test(fromRaw)) return fromRaw;
+  const year = String(credit?.year || "").slice(0, 4);
+  return /^\d{4}$/.test(year) ? year : "";
+}
 
 function calculateAge(birthday, deathday) {
   if (!birthday) return null;
@@ -32,7 +56,9 @@ function ActorPage() {
   const location = useLocation();
   const pageRef = useRef(null);
 
-  const { watchlist, followedActors, toggleWatchlist, toggleFollowActor } = useLibrary();
+  const { watchlist, followedActors, toggleWatchlist, toggleFollowActor, watchLog, history, ratings } = useLibrary();
+  const [creditView, setCreditView] = useState("grid");
+  const seenIds = useMemo(() => buildSeenIdSet({ watchLog, history, ratings }), [watchLog, history, ratings]);
   const { showToast } = useToast();
 
   const preloaded = location.state?.actor || null;
@@ -153,6 +179,25 @@ function ActorPage() {
     }
     return credits;
   }, [credits, creditFilter]);
+
+  const seenCount = useMemo(
+    () => filteredCredits.filter((c) => seenIds.has(String(c.id))).length,
+    [filteredCredits, seenIds]
+  );
+
+  const timelineGroups = useMemo(() => {
+    const groups = new Map();
+    for (const credit of filteredCredits) {
+      const year = creditYear(credit);
+      if (!groups.has(year)) groups.set(year, []);
+      groups.get(year).push(credit);
+    }
+    return [...groups.entries()].sort(([a], [b]) => {
+      if (!a) return 1;
+      if (!b) return -1;
+      return Number(b) - Number(a);
+    });
+  }, [filteredCredits]);
 
   const handleSelectMovie = (movie) => {
     const isTv = Boolean(movie.mediaType === "tv" || movie.isTV);
@@ -358,7 +403,47 @@ function ActorPage() {
                 </button>
               </div>
             )}
+
+            {credits.length > 0 && (
+              <div className="actor-credit-filters cvs-view-toggle" role="group" aria-label="Credits layout">
+                <button
+                  type="button"
+                  aria-pressed={creditView === "grid"}
+                  className={`cv-ep-range-pill ${creditView === "grid" ? "active" : ""}`}
+                  onClick={() => setCreditView("grid")}
+                >
+                  <LayoutGrid size={12} aria-hidden="true" /> Grid
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={creditView === "timeline"}
+                  className={`cv-ep-range-pill ${creditView === "timeline" ? "active" : ""}`}
+                  onClick={() => setCreditView("timeline")}
+                >
+                  <ListTree size={12} aria-hidden="true" /> Timeline
+                </button>
+              </div>
+            )}
           </div>
+
+          {filteredCredits.length > 0 && (
+            <div className="cvs-seen-summary">
+              <span>
+                You've seen <strong>{seenCount}</strong> of {filteredCredits.length}{" "}
+                {filteredCredits.length === 1 ? "title" : "titles"}
+              </span>
+              <div
+                className="cvf-progress"
+                role="progressbar"
+                aria-label="Titles seen"
+                aria-valuemin={0}
+                aria-valuemax={filteredCredits.length}
+                aria-valuenow={seenCount}
+              >
+                <span style={{ width: `${(seenCount / filteredCredits.length) * 100}%` }} />
+              </div>
+            </div>
+          )}
 
           {loading && credits.length === 0 ? (
             <div className="actor-credits-grid">
@@ -366,17 +451,60 @@ function ActorPage() {
                 <div key={`actor-skel-${idx}`} className="cv-skeleton-card skeleton-shimmer" />
               ))}
             </div>
+          ) : filteredCredits.length > 0 && creditView === "timeline" ? (
+            <ol className="cvs-timeline" aria-label="Credits by year">
+              {timelineGroups.map(([year, items]) => (
+                <li key={year || "unknown"} className="cvs-timeline-year">
+                  <h3 className="cvs-timeline-marker">{year || "Year unknown"}</h3>
+                  <ul className="cvs-timeline-items">
+                    {items.map((item) => {
+                      const isTv = Boolean(item.mediaType === "tv" || item.isTV);
+                      const seen = seenIds.has(String(item.id));
+                      return (
+                        <li key={`${item.mediaType || "m"}-${item.id}`}>
+                          <Link
+                            to={`/movie/${item.id}${isTv ? "?type=tv" : ""}`}
+                            state={{ movie: item, mediaType: isTv ? "tv" : "movie", isTV: isTv, from: `/actor/${id}` }}
+                            className="cvs-timeline-row"
+                          >
+                            <img src={item.poster} alt="" loading="lazy" />
+                            <span className="cvs-timeline-text">
+                              <strong>{item.title}</strong>
+                              <span className="cvf-poster-meta">
+                                {isTv ? "TV" : "Movie"}
+                                {item.character ? ` · ${item.character}` : ""}
+                              </span>
+                            </span>
+                            {seen && (
+                              <span className="cvf-badge cvf-badge-accent">
+                                <CheckCircle2 size={12} aria-hidden="true" /> Seen
+                              </span>
+                            )}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
+              ))}
+            </ol>
           ) : filteredCredits.length > 0 ? (
             <div className="actor-credits-grid">
               {filteredCredits.map((item) => (
-                <MovieCard
-                  key={`${item.mediaType || "m"}-${item.id}`}
-                  movie={item}
-                  onSelect={handleSelectMovie}
-                  onPlay={handlePlayMovie}
-                  isSaved={watchlist.some((s) => String(s.id || s.tmdbId) === String(item.id))}
-                  onToggleWatchlist={handleToggleWatchlist}
-                />
+                <div key={`${item.mediaType || "m"}-${item.id}`} className="cvs-seen-wrap">
+                  <MovieCard
+                    movie={item}
+                    onSelect={handleSelectMovie}
+                    onPlay={handlePlayMovie}
+                    isSaved={watchlist.some((s) => String(s.id || s.tmdbId) === String(item.id))}
+                    onToggleWatchlist={handleToggleWatchlist}
+                  />
+                  {seenIds.has(String(item.id)) && (
+                    <span className="cvf-badge cvf-badge-accent cvs-seen-badge">
+                      <CheckCircle2 size={12} aria-hidden="true" /> Seen
+                    </span>
+                  )}
+                </div>
               ))}
             </div>
           ) : (

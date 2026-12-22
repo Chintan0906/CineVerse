@@ -222,7 +222,7 @@ function findMovieInCache(id, type) {
   return fallback || null;
 }
 
-function normalizeTMDBMovie(item, isTvOverride = false) {
+export function normalizeTMDBMovie(item, isTvOverride = false) {
   if (!item) return null;
   const isTv =
     isTvOverride ||

@@ -12,6 +12,9 @@ const authRoutes = require("./routes/authRoutes");
 const recommendationRoutes = require("./routes/recommendationRoutes");
 const activityRoutes = require("./routes/activityRoutes");
 const streamRoutes = require("./routes/streamRoutes");
+const libraryRoutes = require("./routes/libraryRoutes");
+const partyRoutes = require("./routes/partyRoutes");
+const shareRoutes = require("./routes/shareRoutes");
 const { getTrendingMovies } = require("../services/tmdbService");
 
 const app = express();
@@ -31,8 +34,13 @@ app.use(
   })
 );
 
-app.use(express.json());
 app.use(cookieParser());
+// Synced libraries can exceed the default 100kb body limit, so parse them first with a larger cap
+app.use("/api/library", express.json({ limit: "2mb" }), libraryRoutes);
+app.use(express.json());
+
+// Open Graph preview pages for shared watchlists (served at /s/* so links stay short)
+app.use("/s", shareRoutes);
 
 // API Routes
 app.use("/api/movies", movieRoutes);
@@ -42,6 +50,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/recommendations", recommendationRoutes);
 app.use("/api/activity", activityRoutes);
 app.use("/api/stream", streamRoutes);
+app.use("/api/parties", partyRoutes);
 
 // Root endpoint
 app.get("/", (req, res) => {

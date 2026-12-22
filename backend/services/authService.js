@@ -33,6 +33,13 @@ database.exec(`
 `);
 database.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(Date.now());
 
+// Google sign-in: link accounts by Google's stable subject ID
+const userColumns = database.prepare("PRAGMA table_info(users)").all().map((c) => c.name);
+if (!userColumns.includes("google_sub")) {
+  database.exec("ALTER TABLE users ADD COLUMN google_sub TEXT");
+}
+database.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub_idx ON users(google_sub)");
+
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const PASSWORD_KEY_LENGTH = 64;
 
@@ -91,4 +98,35 @@ function deleteSession(token) {
   database.prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash);
 }
 
-module.exports = { createUser, verifyUser, createSession, getUserForSession, deleteSession, SESSION_TTL_MS };
+// Find the user for a verified Google identity, linking by email or creating one.
+// Google-only accounts get a random password hash nobody knows, so password login stays closed.
+async function findOrCreateGoogleUser({ sub, email, name }) {
+  const bySub = database.prepare("SELECT * FROM users WHERE google_sub = ?").get(sub);
+  if (bySub) return publicUser(bySub);
+
+  const cleanEmail = String(email).trim().toLowerCase();
+  const byEmail = database.prepare("SELECT * FROM users WHERE email = ? COLLATE NOCASE").get(cleanEmail);
+  if (byEmail) {
+    database.prepare("UPDATE users SET google_sub = ? WHERE id = ?").run(sub, byEmail.id);
+    return publicUser(byEmail);
+  }
+
+  const id = crypto.randomUUID();
+  const salt = crypto.randomBytes(16).toString("hex");
+  const passwordHash = await hashPassword(crypto.randomBytes(32).toString("hex"), salt);
+  const displayName = String(name || cleanEmail.split("@")[0]).trim().slice(0, 60) || "CineVerse fan";
+  database.prepare(
+    "INSERT INTO users (id, name, email, password_hash, password_salt, google_sub) VALUES (?, ?, ?, ?, ?, ?)"
+  ).run(id, displayName, cleanEmail, passwordHash, salt, sub);
+  return publicUser(database.prepare("SELECT * FROM users WHERE id = ?").get(id));
+}
+
+module.exports = {
+  createUser,
+  verifyUser,
+  createSession,
+  getUserForSession,
+  deleteSession,
+  findOrCreateGoogleUser,
+  SESSION_TTL_MS,
+};

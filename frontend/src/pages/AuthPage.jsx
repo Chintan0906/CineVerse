@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import GoogleSignInButton from "../components/common/GoogleSignInButton";
 import CineVerseLogo from "../components/common/CineVerseLogo";
 import "./AuthPage.css";
 
@@ -415,7 +416,18 @@ function AuthPage({ mode }) {
               </button>
             </form>
 
+            <div style={{ marginTop: 14 }}>
+              <GoogleSignInButton
+                text={isRegister ? "signup_with" : "continue_with"}
+                onSuccess={() => navigate("/", { replace: true })}
+                onError={(googleError) => setError(googleError.message)}
+              />
+            </div>
+
             <p className="auth-switch">
+              <Link to="/">Continue without an account</Link>
+              {" · "}
+              {isRegister ? "Already have an account?" : "New to CineVerse?"}{" "}
               {isRegister ? "Already have an account?" : "New to CineVerse?"}{" "}
               <Link to={isRegister ? "/login" : "/register"}>
                 {isRegister ? "Sign in" : "Create an account"}

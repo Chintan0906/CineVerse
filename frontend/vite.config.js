@@ -10,6 +10,11 @@ export default defineConfig({
         target: 'http://localhost:3000',
         changeOrigin: true,
       },
+      // Shared-watchlist preview pages (Open Graph tags) are served by the backend
+      '/s/': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+      },
     },
   },
 })

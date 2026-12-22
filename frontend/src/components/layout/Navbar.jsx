@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Search,
@@ -16,9 +16,31 @@ import {
   Film,
   Tv,
   Heart,
+  Baby,
+  BarChart3,
+  CalendarDays,
+  Dices,
+  Layers,
+  PartyPopper,
+  Settings,
+  SlidersHorizontal,
+  SwatchBook,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { usePreferences } from "../../hooks/usePreferences";
 import "./Navbar.css";
+
+const PROFILE_MENU_LINKS = [
+  { to: "/me", label: "My stats & Wrapped", icon: BarChart3 },
+  { to: "/history", label: "Watch history", icon: History },
+  { to: "/calendar", label: "Release calendar", icon: CalendarDays },
+  { to: "/pick", label: "Pick for me", icon: Dices },
+  { to: "/swipe", label: "Swipe to decide", icon: SwatchBook },
+  { to: "/collections", label: "Franchises", icon: Layers },
+  { to: "/party", label: "Watch party planner", icon: PartyPopper },
+  { to: "/search?filters=1", label: "Advanced search", icon: SlidersHorizontal },
+  { to: "/settings", label: "Profiles & settings", icon: Settings },
+];
 
 function Navbar({ onSearch, onWatchlist, onHistory, onHome, onDiscover, onTrending }) {
   const navigate = useNavigate();
@@ -33,6 +55,29 @@ function Navbar({ onSearch, onWatchlist, onHistory, onHome, onDiscover, onTrendi
       : "Home"
   );
   const [isScrolled, setIsScrolled] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef(null);
+  const { profiles, activeProfile, switchProfile } = usePreferences();
+
+  useEffect(() => {
+    if (!profileMenuOpen) return undefined;
+    const onPointer = (event) => {
+      if (!profileMenuRef.current?.contains(event.target)) setProfileMenuOpen(false);
+    };
+    const onKey = (event) => event.key === "Escape" && setProfileMenuOpen(false);
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [profileMenuOpen]);
+
+  function goTo(path) {
+    setProfileMenuOpen(false);
+    setMenuOpen(false);
+    navigate(path);
+  }
 
   useEffect(() => {
     if (location.pathname === "/anime") setActiveLink("Anime");
@@ -114,18 +159,22 @@ function Navbar({ onSearch, onWatchlist, onHistory, onHome, onDiscover, onTrendi
       return;
     }
 
+    // Pages other than Home don't pass these callbacks; fall back to the matching Home tab
     if (name === "History") {
-      onHistory?.();
+      if (onHistory) onHistory();
+      else navigate("/history");
       return;
     }
 
     if (name === "Discover") {
-      onDiscover?.();
+      if (onDiscover) onDiscover();
+      else navigate("/?tab=Discover");
       return;
     }
 
     if (name === "Trending") {
-      onTrending?.();
+      if (onTrending) onTrending();
+      else navigate("/?tab=Trending");
       return;
     }
 
@@ -217,25 +266,79 @@ function Navbar({ onSearch, onWatchlist, onHistory, onHome, onDiscover, onTrendi
           <span className="nav-search-text">Search</span>
         </button>
 
-        {/* Profile Pill */}
-        <button
-          className="nav-profile-pill"
-          type="button"
-          title={user ? "Sign out" : "Sign in or create an account"}
-          onClick={() => {
-            if (user) {
-              logout().catch((error) => console.error("Sign out failed:", error));
-            } else {
-              navigate("/login");
-            }
-          }}
-        >
-          <span className="nav-avatar-box">
-            <span>{user?.name?.charAt(0).toUpperCase() || "C"}</span>
-          </span>
-          <span className="nav-profile-name">{user?.name || "Sign in"}</span>
-          {user ? <LogOut size={14} className="nav-profile-chevron" /> : <ChevronDown size={14} className="nav-profile-chevron" />}
-        </button>
+        {/* Profile Pill + menu (profiles, tracker and discovery pages, settings) */}
+        <div ref={profileMenuRef} style={{ position: "relative" }}>
+          <button
+            className="nav-profile-pill"
+            type="button"
+            title="Profiles, your stats and settings"
+            aria-haspopup="menu"
+            aria-expanded={profileMenuOpen}
+            onClick={() => setProfileMenuOpen((open) => !open)}
+          >
+            <span className="nav-avatar-box" style={{ background: activeProfile.color, color: "#071311" }}>
+              <span>{activeProfile.name.charAt(0).toUpperCase()}</span>
+            </span>
+            <span className="nav-profile-name">{activeProfile.name}</span>
+            <ChevronDown size={14} className="nav-profile-chevron" />
+          </button>
+
+          {profileMenuOpen && (
+            <div className="cvf-profile-menu" role="menu" aria-label="Profile menu">
+              <div className="cvf-profile-menu-section">
+                <div className="cvf-profile-menu-label">Who's watching</div>
+                {profiles.map((profile) => (
+                  <button
+                    key={profile.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={profile.id === activeProfile.id}
+                    className={`cvf-menu-item ${profile.id === activeProfile.id ? "active" : ""}`}
+                    onClick={() => {
+                      switchProfile(profile.id);
+                      setProfileMenuOpen(false);
+                    }}
+                  >
+                    <span className="cvf-avatar" style={{ background: profile.color }}>
+                      {profile.name.charAt(0).toUpperCase()}
+                    </span>
+                    <span style={{ flex: 1 }}>{profile.name}</span>
+                    {profile.kids && <Baby size={14} aria-label="Kids profile" />}
+                  </button>
+                ))}
+              </div>
+              <div className="cvf-profile-menu-section">
+                {PROFILE_MENU_LINKS.map(({ to, label, icon: Icon }) => (
+                  <button key={to} type="button" role="menuitem" className="cvf-menu-item" onClick={() => goTo(to)}>
+                    <Icon size={16} />
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="cvf-profile-menu-section">
+                {user ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="cvf-menu-item"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      logout().catch((error) => console.error("Sign out failed:", error));
+                    }}
+                  >
+                    <LogOut size={16} />
+                    Sign out ({user.name})
+                  </button>
+                ) : (
+                  <button type="button" role="menuitem" className="cvf-menu-item" onClick={() => goTo("/login")}>
+                    <User size={16} />
+                    Sign in to sync (optional)
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Mobile menu hamburger (hidden by default in FrameXTV mode) */}
         <button

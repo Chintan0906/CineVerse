@@ -1,4 +1,4 @@
-const CACHE_NAME = "cineverse-shell-v16";
+const CACHE_NAME = "cineverse-shell-v17";
 const APP_SHELL = ["/", "/favicon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
@@ -59,4 +59,20 @@ self.addEventListener("fetch", (event) => {
       })
     );
   }
+});
+
+// Release / new-episode reminders: focus an open tab or open the title page
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      const existing = clients.find((client) => client.url.startsWith(self.location.origin));
+      if (existing) {
+        existing.navigate(target);
+        return existing.focus();
+      }
+      return self.clients.openWindow(target);
+    })
+  );
 });

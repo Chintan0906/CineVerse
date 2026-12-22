@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useRef, useMemo } from "react";
-import { useParams, useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useParams, useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   Play,
@@ -23,6 +23,9 @@ import {
   Lightbulb,
   ThumbsUp,
   ThumbsDown,
+  CheckCircle2,
+  Circle,
+  Layers,
 } from "lucide-react";
 
 import {
@@ -49,6 +52,13 @@ import { useLibrary } from "../hooks/useLibrary";
 import { useToast } from "../context/ToastContext";
 import { useHeroScrollBackdrop } from "../hooks/useHeroScrollBackdrop";
 import { openListPicker } from "../components/common/WatchlistPickerModal";
+import WhereToWatch from "../components/details/WhereToWatch";
+import TitleFacts from "../components/details/TitleFacts";
+import RatingReview from "../components/details/RatingReview";
+import ReminderButton from "../components/details/ReminderButton";
+import SeasonProgress from "../components/details/SeasonProgress";
+import { useTitleFacts } from "../components/details/useDetailsData";
+import { todayIso } from "../utils/reminders";
 
 function MovieDetailsSkeleton({ onBack }) {
   return (
@@ -130,6 +140,9 @@ function MovieDetails() {
     removeFromContinueWatching,
     restoreToContinueWatching,
     startOver,
+    markWatched,
+    unmarkWatched,
+    toggleEpisodeWatched,
   } = useLibrary();
 
   const currentUserRating = Number(ratings?.[String(id)]?.score || 0);
@@ -926,6 +939,24 @@ function MovieDetails() {
     location.state?.movie?.mediaType === "tv" ||
     location.state?.movie?.isTV
   );
+  const detailsType = isTvShow ? "tv" : "movie";
+  const { facts: titleFacts, loading: titleFactsLoading } = useTitleFacts(
+    movie?.imdbId,
+    isTvShow ? "tv" : "movie",
+    movie?.id || movie?.tmdbId
+  );
+
+  // Single source of truth for "is this episode watched" (cards + season progress)
+  const isEpisodeWatched = (epNum) => {
+    if (!savedHistory) return false;
+    const watchedList = Array.isArray(savedHistory.watchedEpisodes) ? savedHistory.watchedEpisodes : [];
+    return (
+      watchedList.includes(`S${Number(selectedSeason)}E${Number(epNum)}`) ||
+      (Number(savedHistory.season) === Number(selectedSeason) &&
+        Number(epNum) === Number(savedHistory.episode) &&
+        (Boolean(savedHistory.completed) || Number(savedHistory.progressPercent) >= 85))
+    );
+  };
 
   const rawSeasons = ((movie?.seasons) || [])
     .filter((season) => season && Number(season.season_number ?? season.seasonNumber ?? -1) >= 0)
@@ -1182,6 +1213,24 @@ function MovieDetails() {
               {movie.voteCount > 0 && (
                 <span className="vote-count">({movie.voteCount.toLocaleString()} votes)</span>
               )}
+              {titleFacts?.imdbRating && (
+                <>
+                  <span className="meta-divider" />
+                  <span className="meta-item cvfd-meta-imdb" title="IMDb rating">
+                    <span className="cvfd-imdb-tag" aria-hidden="true">IMDb</span>
+                    <span className="cvf-visually-hidden">IMDb rating</span>
+                    {titleFacts.imdbRating}
+                  </span>
+                </>
+              )}
+              {currentUserRating > 0 && (
+                <>
+                  <span className="meta-divider" />
+                  <span className="meta-item cvfd-meta-yours" aria-label={`Your rating: ${currentUserRating} out of 5`}>
+                    Your rating <Star size={13} fill="currentColor" aria-hidden="true" />{currentUserRating}
+                  </span>
+                </>
+              )}
             </div>
 
             {/* GENRES */}
@@ -1306,6 +1355,28 @@ function MovieDetails() {
                   <span>{itemListLabel}</span>
                 </button>
 
+                {!isTvShow && (
+                  <button
+                    type="button"
+                    className={`btn-secondary cvfd-watched-btn ${savedHistory?.completed ? "is-on" : ""}`}
+                    aria-pressed={Boolean(savedHistory?.completed)}
+                    onClick={() => {
+                      if (savedHistory?.completed) {
+                        unmarkWatched(movie.id);
+                        showToast(`Marked "${movie.title}" as not watched`, { type: "info" });
+                      } else {
+                        markWatched(movie);
+                        showToast(`Marked "${movie.title}" as watched`, { type: "success" });
+                      }
+                    }}
+                  >
+                    {savedHistory?.completed ? <CheckCircle2 size={16} /> : <Circle size={16} />}
+                    <span>{savedHistory?.completed ? "Watched ✓" : "Mark as watched"}</span>
+                  </button>
+                )}
+
+                <ReminderButton key={`${detailsType}-${movie.id}`} movie={movie} type={detailsType} id={String(movie.id || id)} />
+
                 <button
                   type="button"
                   className={`btn-secondary details-btn-icon-only ${currentUserRating >= 4 ? "rated-up" : ""}`}
@@ -1388,6 +1459,7 @@ function MovieDetails() {
             <p className="details-overview-text">
               {movie.description || "No overview available for this title."}
             </p>
+            <RatingReview key={`rating-${movie.id}`} movie={movie} />
           </div>
 
           <div className="details-facts-card glass-card">
@@ -1414,12 +1486,15 @@ function MovieDetails() {
                 <span className="fact-value">{displayRevenue}</span>
               </div>
             )}
+            <TitleFacts facts={titleFacts} loading={titleFactsLoading} />
             <div className="fact-row">
               <span className="fact-label">TMDB Reference</span>
               <span className="fact-value">#{movie.id}</span>
             </div>
           </div>
         </div>
+
+        <WhereToWatch key={`where-${detailsType}-${movie.id}`} type={detailsType} id={String(movie.id || id)} title={movie.title} />
 
         {/* WEBSERIES EPISODES & SEASONS GRID */}
         {isTvShow && (
@@ -1455,6 +1530,13 @@ function MovieDetails() {
               </div>
             </div>
 
+            <SeasonProgress
+              movie={movie}
+              season={selectedSeason}
+              episodes={episodes}
+              isEpisodeWatched={isEpisodeWatched}
+            />
+
             {/* Range Tabs for long seasons/anime (> 24 episodes) */}
             {episodes.length > 24 && (
               <div className="cv-ep-ranges" role="tablist" aria-label="Episode ranges">
@@ -1486,17 +1568,9 @@ function MovieDetails() {
                 ).map((ep, epIndex) => {
                   const epNum = Number(ep.episodeNumber ?? ep.episode_number ?? 1);
                   const isCurrent = epNum === Number(selectedEpisode);
-                  const epKey = `S${Number(selectedSeason)}E${epNum}`;
-                  const watchedList = Array.isArray(savedHistory?.watchedEpisodes)
-                    ? savedHistory.watchedEpisodes
-                    : [];
-                  const isWatched = Boolean(
-                    savedHistory &&
-                      (watchedList.includes(epKey) ||
-                        (Number(savedHistory.season) === Number(selectedSeason) &&
-                          epNum === Number(savedHistory.episode) &&
-                          (savedHistory.completed || Number(savedHistory.progressPercent) >= 85)))
-                  );
+                  const isWatched = isEpisodeWatched(epNum);
+                  const epAirDate = String(ep.airDate || ep.air_date || "").slice(0, 10);
+                  const isUnaired = Boolean(epAirDate) && epAirDate > todayIso();
                   const stillImg = ep.still || ep.still_path || movie?.backdrop || movie?.poster;
 
                   return (
@@ -1539,6 +1613,28 @@ function MovieDetails() {
                               <Clock size={12} />
                               {ep.runtime}m
                             </span>
+                          )}
+                          {!isUnaired && (
+                            <button
+                              type="button"
+                              className={`cvfd-ep-watch-btn ${isWatched ? "is-on" : ""}`}
+                              aria-pressed={isWatched}
+                              aria-label={isWatched ? `Mark episode ${epNum} as not watched` : `Mark episode ${epNum} as watched`}
+                              title={isWatched ? "Watched · click to unmark" : "Mark as watched"}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                const nowWatched = toggleEpisodeWatched(movie, selectedSeason, epNum, ep.runtime);
+                                showToast(
+                                  nowWatched
+                                    ? `S${selectedSeason}:E${epNum} marked as watched`
+                                    : `S${selectedSeason}:E${epNum} marked as not watched`,
+                                  { type: nowWatched ? "success" : "info" }
+                                );
+                              }}
+                              onKeyDown={(event) => event.stopPropagation()}
+                            >
+                              {isWatched ? <CheckCircle2 size={16} aria-hidden="true" /> : <Circle size={16} aria-hidden="true" />}
+                            </button>
                           )}
                         </div>
                         <p className="episode-overview">
@@ -1647,9 +1743,17 @@ function MovieDetails() {
                 <span className="section-eyebrow">FRANCHISE &amp; SAGA</span>
                 <h2 className="section-title">Part of the {collectionData.name}</h2>
               </div>
-              <span className="collection-count-badge">
-                {collectionData.parts.length} Films
-              </span>
+              <div className="cvf-row">
+                <span className="collection-count-badge">
+                  {collectionData.parts.length} Films
+                </span>
+                {collectionData.id && (
+                  <Link className="cvf-btn cvf-btn-sm cvfd-franchise-link" to={`/collection/${collectionData.id}`}>
+                    <Layers size={14} aria-hidden="true" />
+                    View full franchise in order
+                  </Link>
+                )}
+              </div>
             </div>
             <div className="collection-row">
               {collectionData.parts.map((part) => {
@@ -1662,7 +1766,7 @@ function MovieDetails() {
                     {isCurrent && <span className="collection-current-pill">Current</span>}
                     <MovieCard
                       movie={part}
-                      onPlay={() => handleOpenRecommendation(part)}
+                      onSelect={() => navigate(`/movie/${part.id || part.tmdbId}`, { state: { movie: part } })}
                       onToggleWatchlist={toggleWatchlist}
                       isSaved={watchlist.some(
                         (saved) => String(saved.id || saved.tmdbId) === String(part.id || part.tmdbId)

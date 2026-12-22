@@ -5,6 +5,7 @@ const {
   createSession,
   getUserForSession,
   deleteSession,
+  findOrCreateGoogleUser,
   SESSION_TTL_MS,
 } = require("../../services/authService");
 
@@ -91,6 +92,41 @@ router.post("/login", async (req, res) => {
   } catch (error) {
     console.error("Login failed:", error.message);
     return res.status(500).json({ message: "Unable to sign in right now." });
+  }
+});
+
+// GET /api/auth/config -> which optional sign-in methods are switched on
+router.get("/config", (req, res) => {
+  res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || null });
+});
+
+// POST /api/auth/google { credential } -> verify a Google Identity Services ID token
+router.post("/google", async (req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) return res.status(404).json({ message: "Google sign-in is not configured." });
+  const credential = typeof req.body?.credential === "string" ? req.body.credential : "";
+  if (!credential || credential.length > 4096) {
+    return res.status(400).json({ message: "Missing Google credential." });
+  }
+
+  try {
+    // Google's tokeninfo endpoint checks the signature and expiry for us
+    const response = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+    );
+    const info = await response.json().catch(() => ({}));
+    const validIssuer = info.iss === "accounts.google.com" || info.iss === "https://accounts.google.com";
+    if (!response.ok || info.aud !== clientId || !validIssuer || String(info.email_verified) !== "true" || !info.sub) {
+      return res.status(401).json({ message: "Google sign-in could not be verified." });
+    }
+
+    const user = await findOrCreateGoogleUser({ sub: info.sub, email: info.email, name: info.name });
+    const session = createSession(user.id);
+    setSessionCookie(res, session.token);
+    return res.json({ user });
+  } catch (error) {
+    console.error("Google sign-in failed:", error.message);
+    return res.status(502).json({ message: "Unable to reach Google right now." });
   }
 });
 

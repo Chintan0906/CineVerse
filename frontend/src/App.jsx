@@ -10,6 +10,8 @@ import ErrorBoundary from "./components/common/ErrorBoundary";
 import { CineVerseEmblem } from "./components/common/CineVerseLogo";
 import "./styles/global.css";
 import "./styles/cinematic-refresh.css";
+import "./styles/features.css";
+import AppEffects from "./components/common/AppEffects";
 
 function lazyWithRetry(importer) {
   return lazy(async () => {
@@ -51,6 +53,17 @@ const loadFootballPage = () => import("./pages/FootballPage");
 const loadCricketPage = () => import("./pages/CricketPage");
 const loadTennisPage = () => import("./pages/TennisPage");
 const loadPlaylistPage = () => import("./pages/PlaylistPage");
+const loadSettingsPage = () => import("./pages/SettingsPage");
+const loadHistoryPage = () => import("./pages/HistoryPage");
+const loadCalendarPage = () => import("./pages/CalendarPage");
+const loadPickForMePage = () => import("./pages/PickForMePage");
+const loadSwipePage = () => import("./pages/SwipePage");
+const loadCollectionsPage = () => import("./pages/CollectionsPage");
+const loadCollectionPage = () => import("./pages/CollectionPage");
+const loadSharedListPage = () => import("./pages/SharedListPage");
+const loadPartyPage = () => import("./pages/PartyPage");
+const loadPartyRoomPage = () => import("./pages/PartyRoomPage");
+const loadProfileStatsPage = () => import("./pages/ProfileStatsPage");
 
 const MovieDetails = lazyWithRetry(loadMovieDetails);
 const SearchPage = lazyWithRetry(loadSearchPage);
@@ -67,6 +80,17 @@ const FootballPage = lazyWithRetry(loadFootballPage);
 const CricketPage = lazyWithRetry(loadCricketPage);
 const TennisPage = lazyWithRetry(loadTennisPage);
 const PlaylistPage = lazyWithRetry(loadPlaylistPage);
+const SettingsPage = lazyWithRetry(loadSettingsPage);
+const HistoryPage = lazyWithRetry(loadHistoryPage);
+const CalendarPage = lazyWithRetry(loadCalendarPage);
+const PickForMePage = lazyWithRetry(loadPickForMePage);
+const SwipePage = lazyWithRetry(loadSwipePage);
+const CollectionsPage = lazyWithRetry(loadCollectionsPage);
+const CollectionPage = lazyWithRetry(loadCollectionPage);
+const SharedListPage = lazyWithRetry(loadSharedListPage);
+const PartyPage = lazyWithRetry(loadPartyPage);
+const PartyRoomPage = lazyWithRetry(loadPartyRoomPage);
+const ProfileStatsPage = lazyWithRetry(loadProfileStatsPage);
 
 function RouteLoadingFallback() {
   return (
@@ -187,6 +211,17 @@ function AppRoutes() {
               <Route path="/sports/tennis" element={<TennisPage />} />
               <Route path="/login" element={<AuthPage mode="login" />} />
               <Route path="/register" element={<AuthPage mode="register" />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/history" element={<HistoryPage />} />
+              <Route path="/calendar" element={<CalendarPage />} />
+              <Route path="/pick" element={<PickForMePage />} />
+              <Route path="/swipe" element={<SwipePage />} />
+              <Route path="/collections" element={<CollectionsPage />} />
+              <Route path="/collection/:id" element={<CollectionPage />} />
+              <Route path="/shared/list" element={<SharedListPage />} />
+              <Route path="/party" element={<PartyPage />} />
+              <Route path="/party/:id" element={<PartyRoomPage />} />
+              <Route path="/me" element={<ProfileStatsPage />} />
 
               {/* Fallback for unknown routes */}
               <Route path="*" element={<Home />} />
@@ -204,6 +239,7 @@ function App() {
       <ToastProvider>
         <BrowserRouter>
           <AppRoutes />
+          <AppEffects />
           <SpotlightSearch />
           <WatchlistPickerModal />
         </BrowserRouter>

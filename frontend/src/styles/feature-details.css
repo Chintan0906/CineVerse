@@ -1,0 +1,460 @@
+/* =====================================================
+   CINEVERSE — TITLE DETAILS FEATURES
+   Where to watch, critic facts, rating/review, reminders, watched tracking.
+   Prefixed .cvfd- and built on the shared .cvf- primitives (features.css).
+===================================================== */
+
+.cvfd-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015)), var(--cvf-surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+  color: var(--cvf-text);
+}
+
+.cvfd-muted {
+  color: var(--cvf-muted);
+  font-size: 14px;
+}
+
+.cvfd-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+}
+
+.cvfd-title {
+  margin: 6px 0 0;
+  font-size: clamp(18px, 2.2vw, 22px);
+}
+
+.cvfd-subtitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--cvf-text);
+}
+
+/* ---------- Where to watch ---------- */
+.cvfd-where {
+  margin: 28px 0 8px;
+}
+
+.cvfd-region-select {
+  width: auto;
+  min-width: 170px;
+  min-height: 36px;
+  font-size: 13px;
+}
+
+.cvfd-provider-groups {
+  display: grid;
+  gap: 18px;
+}
+
+.cvfd-group-label {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cvf-muted);
+}
+
+.cvfd-provider-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cvfd-provider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 14px;
+  border: 1px solid var(--cvf-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--cvf-text);
+  text-decoration: none;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.cvfd-provider.is-link:hover {
+  border-color: rgba(117, 227, 205, 0.45);
+  background: rgba(117, 227, 205, 0.08);
+  transform: translateY(-1px);
+}
+
+.cvfd-provider.is-link:focus-visible {
+  outline: 2px solid var(--cvf-accent);
+  outline-offset: 2px;
+}
+
+.cvfd-provider.is-owned {
+  border-color: rgba(117, 227, 205, 0.55);
+  background: rgba(117, 227, 205, 0.1);
+}
+
+.cvfd-provider-name {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  max-width: 150px;
+}
+
+.cvfd-provider-fallback {
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  color: #111;
+}
+
+.cvfd-owned-badge {
+  white-space: nowrap;
+}
+
+.cvfd-provider-skeletons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cvfd-provider-skeleton {
+  display: block;
+  width: 170px;
+  height: 60px;
+}
+
+.cvfd-where-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--cvf-line);
+}
+
+.cvfd-where-foot .cvf-btn {
+  text-decoration: none;
+}
+
+.cvfd-attribution {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--cvf-muted);
+}
+
+.cvfd-attribution a {
+  color: var(--cvf-text);
+  font-weight: 700;
+}
+
+/* ---------- Facts (inside Film Details card) ---------- */
+.cvfd-facts {
+  display: grid;
+  gap: 0;
+}
+
+.cvfd-scores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+  margin: 6px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.cvfd-score {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--cvf-line);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.cvfd-score-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cvf-muted);
+}
+
+.cvfd-score-value {
+  font-size: 18px;
+  font-weight: 850;
+  color: var(--cvf-text);
+}
+
+.cvfd-score-imdb .cvfd-score-value {
+  color: #f5c518;
+}
+
+.cvfd-score-rt .cvfd-score-value {
+  color: #fa6047;
+}
+
+.cvfd-score-mc .cvfd-score-value {
+  color: #66cc33;
+}
+
+.cvfd-score-sub {
+  font-size: 11px;
+  color: var(--cvf-muted);
+}
+
+.cvfd-awards {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.22);
+  color: #fde68a;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.cvfd-awards svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.cvfd-fact-value {
+  text-align: right;
+}
+
+.cvfd-facts-loading {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.cvfd-fact-skeleton {
+  display: block;
+  height: 18px;
+}
+
+.cvfd-fact-skeleton.short {
+  width: 60%;
+}
+
+/* ---------- Hero meta bar additions ---------- */
+.cvfd-meta-imdb,
+.cvfd-meta-yours {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cvfd-imdb-tag {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #f5c518;
+  color: #000;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.cvfd-meta-yours {
+  color: #fbbf24;
+  font-weight: 700;
+}
+
+/* ---------- Rating & review ---------- */
+.cvfd-rating {
+  margin-top: 22px;
+  padding: 18px;
+}
+
+.cvfd-rating-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 14px;
+  margin-bottom: 6px;
+}
+
+.cvfd-rating-word {
+  font-size: 13px;
+}
+
+.cvfd-stars {
+  margin: 2px 0 14px -4px;
+}
+
+.cvfd-stars button {
+  width: 40px;
+  height: 40px;
+  transition: transform 120ms ease, color 120ms ease;
+}
+
+.cvfd-stars button:hover {
+  transform: scale(1.12);
+}
+
+.cvfd-review-form {
+  display: grid;
+  gap: 8px;
+}
+
+.cvfd-optional {
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.cvfd-review-input:focus-visible {
+  outline: 2px solid var(--cvf-accent);
+  outline-offset: 2px;
+}
+
+.cvfd-review-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cvfd-char-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Secondary action buttons (reuse legacy .btn-secondary look) ---------- */
+.cvfd-watched-btn.is-on,
+.cvfd-reminder-btn.is-on {
+  border-color: rgba(117, 227, 205, 0.6) !important;
+  background: rgba(117, 227, 205, 0.16) !important;
+  color: var(--cvf-text) !important;
+}
+
+.cvfd-watched-btn.is-on svg,
+.cvfd-reminder-btn.is-on svg {
+  color: var(--cvf-accent);
+}
+
+.cvfd-reminder-date {
+  color: var(--cvf-muted);
+  font-weight: 600;
+}
+
+/* ---------- Season progress + episode toggles ---------- */
+.cvfd-season-progress {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(120px, 1fr) auto;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 4px 0 18px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--cvf-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--cvf-text);
+  font-size: 14px;
+}
+
+.cvfd-season-progress-text strong {
+  color: var(--cvf-accent);
+}
+
+.cvfd-season-bar {
+  width: 100%;
+}
+
+.cvfd-season-actions {
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.cvfd-ep-watch-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  border-radius: 999px;
+  border: 1px solid var(--cvf-line);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--cvf-muted);
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.cvfd-ep-watch-btn:hover {
+  color: var(--cvf-text);
+  border-color: rgba(205, 232, 228, 0.35);
+}
+
+.cvfd-ep-watch-btn.is-on {
+  color: var(--cvf-accent);
+  border-color: rgba(117, 227, 205, 0.55);
+  background: rgba(117, 227, 205, 0.12);
+}
+
+.cvfd-ep-watch-btn:focus-visible {
+  outline: 2px solid var(--cvf-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Franchise link ---------- */
+.cvfd-franchise-link {
+  text-decoration: none;
+}
+
+@media (max-width: 720px) {
+  .cvfd-season-progress {
+    grid-template-columns: 1fr;
+  }
+
+  .cvfd-season-actions {
+    justify-content: flex-start;
+  }
+
+  .cvfd-region-picker,
+  .cvfd-region-select {
+    width: 100%;
+  }
+
+  .cvfd-provider {
+    min-height: 54px;
+  }
+
+  .cvfd-provider-name {
+    max-width: 120px;
+  }
+
+  .cvfd-attribution {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cvfd-provider,
+  .cvfd-stars button,
+  .cvfd-ep-watch-btn {
+    transition: none;
+  }
+
+  .cvfd-provider.is-link:hover,
+  .cvfd-stars button:hover {
+    transform: none;
+  }
+}

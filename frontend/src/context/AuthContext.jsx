@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { API_BASE_URL } from "../services/apiBase";
 
 const AuthContext = createContext(null);
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api";
-const AUTH_URL = `${API_BASE.replace(/\/+$/, "")}/auth`;
+// Previously defaulted to localhost even in production, which broke sign-in on the deployed site
+const AUTH_URL = `${API_BASE_URL}/auth`;
 
 async function authRequest(path, options = {}) {
   const response = await fetch(`${AUTH_URL}${path}`, {
@@ -55,6 +56,15 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  const loginWithGoogle = async (credential) => {
+    const data = await authRequest("/google", {
+      method: "POST",
+      body: JSON.stringify({ credential }),
+    });
+    setUser(data.user);
+    return data;
+  };
+
   const logout = async () => {
     await authRequest("/logout", { method: "POST" });
     setUser(null);
@@ -65,6 +75,7 @@ export function AuthProvider({ children }) {
     loading,
     login,
     register,
+    loginWithGoogle,
     logout,
     refreshUser,
   };

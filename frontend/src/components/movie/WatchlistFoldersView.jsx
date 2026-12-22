@@ -9,6 +9,7 @@ import {
   FolderPlus,
   Layers,
   Plus,
+  Share2,
   Sparkles,
   Trash2,
   X,
@@ -17,6 +18,7 @@ import {
 import MovieCard from "./MovieCard";
 import { useToast } from "../../context/ToastContext";
 import { CURATED_PLAYLISTS, LIST_ACCENT_PRESETS } from "../../data/curatedPlaylists";
+import { buildShareUrl, shareLink } from "../../utils/shareCodec";
 
 function WatchlistFoldersView({
   lists = [],
@@ -105,6 +107,21 @@ function WatchlistFoldersView({
     showToast(`Deleted list "${folder.name}"`, { type: "info" });
   };
 
+  const handleShareList = async () => {
+    const list = activeFolder
+      ? { name: activeFolder.name, description: activeFolder.description || "", items: displayedMovies }
+      : { name: "My CineVerse Watchlist", description: "", items: watchlist };
+    if (!list.items.length) return;
+    const result = await shareLink({
+      title: list.name,
+      text: "My CineVerse list: " + list.name,
+      url: buildShareUrl(list),
+    });
+    if (result === "copied") showToast("Link copied", { type: "success" });
+    else if (result === "shared") showToast("Shared", { type: "success" });
+    else showToast("Couldn't share", { type: "info" });
+  };
+
   return (
     <section className="watchlist-folders-hub" aria-label="Watchlist folders and custom lists">
       {/* HEADER BAR */}
@@ -126,6 +143,17 @@ function WatchlistFoldersView({
         </div>
 
         <div className="wl-hub-actions">
+          <button
+            type="button"
+            className="btn-secondary wl-action-btn"
+            onClick={handleShareList}
+            disabled={displayedMovies.length === 0}
+            aria-label={`Share ${activeFolder ? activeFolder.name : "All Saved"} list`}
+            title={displayedMovies.length === 0 ? "Add titles to this list to share it" : "Share this list"}
+          >
+            <Share2 size={14} aria-hidden="true" />
+            <span>Share</span>
+          </button>
           {activeFolder && !activeFolder.isSystem && (
             <>
               <button

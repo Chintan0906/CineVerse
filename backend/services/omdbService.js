@@ -138,7 +138,41 @@ async function getMovieDetails(imdbID) {
   }
 }
 
+const factsCache = new Map();
+const FACTS_TTL_MS = 12 * 60 * 60 * 1000;
+
+const present = (value) => (value && value !== "N/A" ? String(value) : "");
+
+// Ratings, awards and box office for the details page "Trivia & box office" card
+async function getTitleFacts(imdbID) {
+  const cached = factsCache.get(imdbID);
+  if (cached && Date.now() - cached.ts < FACTS_TTL_MS) return cached.data;
+
+  const movie = await requestOMDb({ i: imdbID });
+  const ratings = Array.isArray(movie.Ratings) ? movie.Ratings : [];
+  const data = {
+    imdbId: movie.imdbID,
+    imdbRating: present(movie.imdbRating),
+    imdbVotes: present(movie.imdbVotes),
+    metascore: present(movie.Metascore),
+    rottenTomatoes: present(ratings.find((r) => r.Source === "Rotten Tomatoes")?.Value),
+    rated: present(movie.Rated),
+    awards: present(movie.Awards),
+    boxOffice: present(movie.BoxOffice),
+    director: present(movie.Director),
+    writer: present(movie.Writer),
+    country: present(movie.Country),
+    language: present(movie.Language),
+    released: present(movie.Released),
+  };
+
+  factsCache.set(imdbID, { ts: Date.now(), data });
+  if (factsCache.size > 500) factsCache.delete(factsCache.keys().next().value);
+  return data;
+}
+
 module.exports = {
   searchMovies,
   getMovieDetails,
+  getTitleFacts,
 };
