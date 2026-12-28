@@ -27,7 +27,6 @@ import HeroSlideshow from "../components/hero/HeroSlideshow";
 import CineStreamPlayer from "../components/player/CineStreamPlayer";
 import StreamRecommendations from "../components/player/StreamRecommendations";
 import CineVerseLogo, { CineVerseEmblem } from "../components/common/CineVerseLogo";
-import CinematicSplashScreen from "../components/common/CinematicSplashScreen";
 import Snowfall from "../components/common/Snowfall";
 import { useLibrary } from "../hooks/useLibrary";
 import { useMovies } from "../hooks/useMovies";
@@ -1249,7 +1248,21 @@ function getCleanMovieSynopsis(movie, genres = []) {
 
   if (loading && isColdBoot) {
     return (
-      <CinematicSplashScreen status="Connecting to global cinematic archive..." />
+      <div
+        className="app-shell"
+        style={{
+          minHeight: "100dvh",
+          background: "#02040a",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+        role="status"
+        aria-live="polite"
+        aria-label="Loading CineVerse"
+      >
+        <Loader2 size={32} className="cv-spin-loader" style={{ opacity: 0.7 }} />
+      </div>
     );
   }
 
