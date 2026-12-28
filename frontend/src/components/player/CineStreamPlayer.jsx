@@ -122,15 +122,16 @@ const STREAM_SERVERS = [
     },
   },
   {
-    id: "movies111",
+    id: "quantum",
     name: "Server 2",
-    quality: "1080p / 4K Stream",
-    speed: "111Movies CDN",
-    badge: "Top Mirror",
-    getUrl: (tmdbId, isTv, season, episode) => {
+    quality: "1080p Ultra HD / Auto-Skip",
+    speed: "VIP Mirror",
+    badge: "VIP Stream",
+    getUrl: (tmdbId, isTv, season, episode, currentTime) => {
+      const startParam = currentTime && Number(currentTime) >= 15 ? `&t=${Math.floor(Number(currentTime))}` : "";
       return isTv
-        ? `https://player.vidmario.net/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
-        : `https://player.vidmario.net/embed/movie/${tmdbId}`;
+        ? `https://cinesrc.st/embed/tv/${tmdbId}?s=${season || 1}&e=${episode || 1}&color=%23ffffff&autoplay=true&autonext=true&autoskip=true${startParam}`
+        : `https://cinesrc.st/embed/movie/${tmdbId}?color=%23ffffff&autoplay=true&autoskip=true${startParam}`;
     },
   },
   {
@@ -207,16 +208,15 @@ const STREAM_SERVERS = [
     },
   },
   {
-    id: "quantum",
+    id: "movies111",
     name: "Server 7",
-    quality: "1080p Ultra HD / Auto-Skip",
-    speed: "VIP Mirror",
-    badge: "VIP Stream",
-    getUrl: (tmdbId, isTv, season, episode, currentTime) => {
-      const startParam = currentTime && Number(currentTime) >= 15 ? `&t=${Math.floor(Number(currentTime))}` : "";
+    quality: "1080p / 4K Stream",
+    speed: "111Movies CDN",
+    badge: "Top Mirror",
+    getUrl: (tmdbId, isTv, season, episode) => {
       return isTv
-        ? `https://cinesrc.st/embed/tv/${tmdbId}?s=${season || 1}&e=${episode || 1}&color=%23ffffff&autoplay=true&autonext=true&autoskip=true${startParam}`
-        : `https://cinesrc.st/embed/movie/${tmdbId}?color=%23ffffff&autoplay=true&autoskip=true${startParam}`;
+        ? `https://player.vidmario.net/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://player.vidmario.net/embed/movie/${tmdbId}`;
     },
   },
   {
