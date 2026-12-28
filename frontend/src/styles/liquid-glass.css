@@ -1,0 +1,196 @@
+/* =====================================================
+   CINEVERSE — LIQUID GLASS (ColorOS 17 "Luminous" reference)
+   Loaded last so every page shares one material.
+   Two tiers, to keep scrolling smooth:
+     1. Chrome (nav, menus, sheets, panels): real backdrop blur.
+     2. Repeated items (cards, chips, buttons, inputs): tint + light rim only.
+===================================================== */
+
+:root {
+  --lg-blur: blur(22px) saturate(170%);
+  --lg-blur-strong: blur(34px) saturate(180%);
+  --lg-fill: linear-gradient(145deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.035) 55%, rgba(255, 255, 255, 0.07));
+  --lg-fill-chrome: linear-gradient(145deg, rgba(58, 72, 82, 0.5), rgba(14, 19, 26, 0.58));
+  --lg-fill-sheet: linear-gradient(160deg, rgba(40, 50, 60, 0.74), rgba(10, 14, 20, 0.82));
+  --lg-rim: rgba(255, 255, 255, 0.16);
+  --lg-specular: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -1px 0 rgba(255, 255, 255, 0.07);
+  --lg-depth: 0 14px 40px rgba(0, 0, 0, 0.34);
+  --lg-radius: 24px;
+}
+
+/* ---------- Ambient light behind the glass ---------- */
+
+html {
+  background-color: #07090d;
+}
+
+html body {
+  background: transparent !important;
+  isolation: auto;
+}
+
+html body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(48vw 42vh at 8% 12%, rgba(45, 212, 191, 0.2), transparent 70%),
+    radial-gradient(44vw 46vh at 94% 30%, rgba(56, 130, 246, 0.18), transparent 70%),
+    radial-gradient(52vw 44vh at 30% 96%, rgba(251, 146, 60, 0.1), transparent 70%),
+    #07090d;
+}
+
+/* Page wrappers must not paint over the ambient light */
+html body :is(.app, .route-transition, .cvf-page, .movie-details-page, .search-page-root, .app-shell:not(.has-hero-backdrop)) {
+  background-color: transparent !important;
+}
+
+html body :is(.cvf-page, .search-page-root) {
+  background-image: none !important;
+}
+
+/* ---------- Tier 1: chrome with real refraction ---------- */
+
+html body :is(
+  .nav-link, .nav-search-button, .nav-profile-pill, .nav-watchlist-button, .nav-mobile-toggle,
+  .back-btn, .details-home-back-btn, .details-header-list-btn, .reels-back-button, .cv-snow-toggle,
+  .hero-badge, .hero-slideshow-badge, .hero-btn-info, .hero-btn-list, .hero-btn-sound,
+  .search-input-shell
+) {
+  background-image: var(--lg-fill) !important;
+  border: 1px solid var(--lg-rim) !important;
+  box-shadow: var(--lg-specular), 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+  backdrop-filter: var(--lg-blur) !important;
+}
+
+html body :is(
+  .framex-bottom-nav, .cvf-profile-menu, .cv-toast-pill, .cine-server-sidebox, .cv-upnext-pill,
+  .search-glass-hero, .search-glass-panel, .cvsf-panel,
+  .f1-watch-panel, .details-facts-card, .cvfd-card, .cvf-card, .wl-create-panel
+) {
+  background: var(--lg-fill-chrome) !important;
+  border: 1px solid var(--lg-rim) !important;
+  box-shadow: var(--lg-specular), var(--lg-depth) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+  backdrop-filter: var(--lg-blur) !important;
+}
+
+html body :is(
+  .cvf-modal, .cv-spotlight-modal, .cv-list-picker-modal, .movie-modal, .modal-content,
+  .cine-audiosub-modal, .cine-drawer
+) {
+  background: var(--lg-fill-sheet) !important;
+  border: 1px solid var(--lg-rim) !important;
+  box-shadow: var(--lg-specular), 0 30px 90px rgba(0, 0, 0, 0.55) !important;
+  -webkit-backdrop-filter: var(--lg-blur-strong) !important;
+  backdrop-filter: var(--lg-blur-strong) !important;
+}
+
+html body :is(.cvf-card, .details-facts-card, .cvfd-card, .cvf-modal, .cv-spotlight-modal, .cv-list-picker-modal, .search-glass-hero, .search-glass-panel, .cvsf-panel, .f1-watch-panel) {
+  border-radius: var(--lg-radius) !important;
+}
+
+/* ---------- Tier 2: repeated glass, no blur ---------- */
+
+html body :is(
+  .btn-secondary, .cvf-btn:not(.cvf-btn-primary), .cvf-chip, .glass-tag, .meta-pill, .genre-chip,
+  .search-type-pill, .search-genre-pill, .catalogue-tab, .wl-folder-tab, .wl-action-btn, .wl-quick-chip,
+  .f1-filter-pill, .f1-server-chip, .f1-secondary-btn, .f1-ghost-btn, .f1-pager-btn,
+  .ott-switcher-chip, .actor-follow-btn, .followed-actor-chip, .cv-ep-range-pill,
+  .season-dropdown-pill, .share-site-pill, .reels-action-btn, .reel-details-button,
+  .cine-server-card, .cine-season-pill-btn, .cine-player-control-btn
+) {
+  background-image: var(--lg-fill) !important;
+  border: 1px solid var(--lg-rim) !important;
+  box-shadow: var(--lg-specular) !important;
+}
+
+html body :is(
+  .glass-card, .episode-card, .actor-card, .curated-playlist-card, .f1-schedule-card,
+  .search-empty-card, .cvd-pick-card, .auth-card, .cvf-empty
+) {
+  background-image: var(--lg-fill) !important;
+  border: 1px solid var(--lg-rim) !important;
+  box-shadow: var(--lg-specular), var(--lg-depth) !important;
+}
+
+html body :is(.cvf-input, .cvf-select, .cvf-textarea, .wl-form-input, .cv-list-picker-input, .auth-input-wrap) {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid var(--lg-rim) !important;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.24), inset 0 -1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Selected states read as lit glass */
+html body :is(.cvf-chip[aria-pressed="true"], .cvf-chip.active, .search-type-pill.active, .search-genre-pill.active, .catalogue-tab.active, .wl-folder-tab.active, .f1-filter-pill.active, .cv-ep-range-pill.active, .nav-link.active, .framex-nav-tab.active, .cv-snow-toggle.on) {
+  background-color: rgba(117, 227, 205, 0.2) !important;
+  border-color: rgba(150, 240, 222, 0.6) !important;
+  box-shadow: var(--lg-specular), 0 0 22px rgba(117, 227, 205, 0.22) !important;
+  color: #fff !important;
+}
+
+html body .nav-link.active :is(span, svg),
+html body .nav-link.active {
+  color: #fff !important;
+}
+
+html body :is(.nav-search-button, .nav-mobile-toggle) {
+  border-radius: 999px !important;
+}
+
+/* Solid primary actions keep their colour (contrast) and gain a glass highlight */
+html body :is(.btn-primary, .cvf-btn-primary, .hero-btn-play, .f1-primary-btn, .auth-submit) {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.75), inset 0 -3px 8px rgba(0, 40, 34, 0.18),
+    0 10px 30px rgba(117, 227, 205, 0.18) !important;
+}
+
+/* Luminous touch glow that follows the pointer (--gx / --gy are set in App.jsx) */
+html body :is(.btn-secondary, .cvf-btn:not(.cvf-btn-primary), .cvf-chip, .cine-server-card, .cv-snow-toggle, .hero-btn-info):hover:not(:disabled) {
+  background-image: radial-gradient(circle 110px at var(--gx, 50%) var(--gy, 50%), rgba(190, 255, 240, 0.26), transparent 70%), var(--lg-fill) !important;
+  border-color: rgba(255, 255, 255, 0.32) !important;
+}
+
+/* ---------- Floating pill navigation on phones ---------- */
+
+@media (max-width: 768px) {
+  html body .framex-bottom-nav {
+    left: 10px !important;
+    right: 10px !important;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    border-radius: 999px !important;
+    padding-inline: 8px !important;
+  }
+
+  html body .framex-bottom-nav .framex-nav-tab {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    padding-inline: 0 !important;
+  }
+
+  :root {
+    --lg-blur: blur(16px) saturate(160%);
+    --lg-blur-strong: blur(24px) saturate(160%);
+    --lg-radius: 20px;
+  }
+}
+
+/* ---------- Fallbacks ---------- */
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --lg-fill-chrome: rgba(18, 24, 32, 0.96);
+    --lg-fill-sheet: rgba(14, 19, 26, 0.98);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --lg-fill-chrome: #141b23;
+    --lg-fill-sheet: #10161d;
+    --lg-blur: none;
+    --lg-blur-strong: none;
+  }
+}

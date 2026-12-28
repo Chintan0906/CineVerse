@@ -11,6 +11,7 @@ import { CineVerseEmblem } from "./components/common/CineVerseLogo";
 import "./styles/global.css";
 import "./styles/cinematic-refresh.css";
 import "./styles/features.css";
+import "./styles/liquid-glass.css";
 import AppEffects from "./components/common/AppEffects";
 
 function lazyWithRetry(importer) {
