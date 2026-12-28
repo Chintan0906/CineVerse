@@ -3,8 +3,8 @@ import { CineVerseEmblem } from "./CineVerseLogo";
 import "./ButterflyIntro.css";
 
 const SESSION_KEY = "cineverse_butterfly_intro_v1";
-const INTRO_DURATION_MS = 3280;
-const SKIP_FADE_MS = 280;
+const INTRO_DURATION_MS = 3460;
+const SKIP_FADE_MS = 340;
 
 // Subtle iridescent prism motes drifting as the butterfly takes off
 const PRISM_MOTES = [
@@ -203,7 +203,13 @@ export default function ButterflyIntro() {
       aria-label="Opening CineVerse"
       onClick={handleSkip}
     >
-      {/* Dramatic iridescent spotlight aura on deep black */}
+      {/* Translucent frosted Liquid Glass layer over the live blurred website */}
+      <div className="bf-liquid-glass-backdrop" aria-hidden="true">
+        <div className="bf-liquid-caustic" />
+        <div className="bf-liquid-rim" />
+      </div>
+
+      {/* Dramatic iridescent spotlight aura on deep glass */}
       <div className="bf-intro-aura" aria-hidden="true" />
 
       {/* Drifting prism motes */}
@@ -226,20 +232,22 @@ export default function ButterflyIntro() {
         ))}
       </div>
 
-      {/* CineVerse logo reveals & gently zooms as the butterfly departs */}
+      {/* CineVerse logo reveals inside frosted liquid glass & gently zooms */}
       <div className="bf-logo-stage" aria-hidden="true">
-        <div className="bf-logo-emblem-shell">
-          <CineVerseEmblem size={68} />
+        <div className="bf-logo-glass-pill">
+          <div className="bf-logo-emblem-shell">
+            <CineVerseEmblem size={68} />
+          </div>
+          <div className="bf-logo-wordmark-wrap">
+            <span className="bf-logo-wordmark">
+              <span className="bf-word-cine">CINE</span>
+              <span className="bf-word-verse">VERSE</span>
+              <span className="bf-word-dot" />
+            </span>
+            <span className="bf-word-sheen" />
+          </div>
+          <span className="bf-logo-sub">Beyond Entertainment</span>
         </div>
-        <div className="bf-logo-wordmark-wrap">
-          <span className="bf-logo-wordmark">
-            <span className="bf-word-cine">CINE</span>
-            <span className="bf-word-verse">VERSE</span>
-            <span className="bf-word-dot" />
-          </span>
-          <span className="bf-word-sheen" />
-        </div>
-        <span className="bf-logo-sub">Beyond Entertainment</span>
       </div>
 
       {/* Symmetrical 3D iridescent butterfly */}

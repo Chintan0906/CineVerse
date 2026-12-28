@@ -1,9 +1,9 @@
 /* ==========================================================================
-   CINEVERSE IRIDESCENT 3D BUTTERFLY INTRO
+   CINEVERSE IRIDESCENT 3D BUTTERFLY INTRO — LIQUID GLASS EDITION
    Pure CSS / GPU-composited entrance (no JS animation libraries)
-   Phase 1 (0.0s - 1.05s): Symmetrical 3D glass butterfly materializes & breathes
-   Phase 2 (1.05s - 2.45s): Butterfly flies away; CineVerse logo gently zooms in
-   Phase 3 (2.45s - 3.20s): Deep black veil fades out to reveal the website
+   Phase 1 (0.0s - 1.05s): Frosted liquid glass blurs live site; butterfly appears
+   Phase 2 (1.05s - 2.35s): Butterfly flies away; CineVerse logo gently zooms in
+   Phase 3 (2.35s - 3.45s): Smooth optical unblur reveals the live website
    ========================================================================== */
 
 .bf-intro-overlay {
@@ -16,16 +16,64 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #000000;
+  background: transparent;
   overflow: hidden;
   user-select: none;
   cursor: pointer;
-  animation: bfOverlayFadeOut 0.72s cubic-bezier(0.22, 1, 0.36, 1) 2.52s forwards;
 }
 
 .bf-intro-overlay.is-skipping {
-  animation: bfSkipOut 0.28s ease-out forwards !important;
+  animation: bfSkipOut 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
   pointer-events: none;
+}
+
+.bf-intro-overlay.is-skipping .bf-liquid-glass-backdrop {
+  animation: bfGlassSkipClear 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+/* Full-viewport translucent Liquid Glass layer over the live website */
+.bf-liquid-glass-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 48%, rgba(56, 189, 248, 0.08) 0%, rgba(124, 58, 237, 0.06) 36%, rgba(4, 6, 12, 0.62) 78%),
+    linear-gradient(145deg, rgba(8, 11, 20, 0.72) 0%, rgba(3, 5, 11, 0.58) 52%, rgba(10, 7, 18, 0.74) 100%);
+  backdrop-filter: blur(42px) saturate(1.65) brightness(0.72);
+  -webkit-backdrop-filter: blur(42px) saturate(1.65) brightness(0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  will-change: backdrop-filter, opacity, transform;
+  animation: bfLiquidGlassReveal 1.15s cubic-bezier(0.22, 1, 0.36, 1) 2.28s forwards;
+}
+
+/* Soft drifting liquid caustic refraction sheen across the glass */
+.bf-liquid-caustic {
+  position: absolute;
+  inset: -25%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 28% 34%, rgba(56, 189, 248, 0.16) 0%, transparent 38%),
+    radial-gradient(circle at 72% 62%, rgba(192, 132, 252, 0.14) 0%, transparent 40%),
+    radial-gradient(circle at 52% 24%, rgba(244, 114, 182, 0.09) 0%, transparent 34%);
+  filter: blur(48px);
+  opacity: 0.9;
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+  animation: bfCausticDrift 3.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Subtle glass rim vignette for optical lens depth */
+.bf-liquid-rim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: radial-gradient(
+    ellipse 86% 80% at 50% 50%,
+    transparent 52%,
+    rgba(2, 4, 10, 0.42) 100%
+  );
+  animation: bfRimFade 1.1s cubic-bezier(0.22, 1, 0.36, 1) 2.25s forwards;
 }
 
 /* Deep dramatic radial prism aura behind butterfly */
@@ -167,7 +215,7 @@
 }
 
 /* ==========================================================================
-   CINEVERSE LOGO REVEAL (subtle zoom, NOT over-zoomed)
+   CINEVERSE LOGO REVEAL (subtle zoom inside translucent liquid-glass halo)
    ========================================================================== */
 .bf-logo-stage {
   position: absolute;
@@ -180,9 +228,32 @@
   gap: 16px;
   pointer-events: none;
   opacity: 0;
-  transform: translate3d(0, 8px, 0) scale(0.92);
-  will-change: transform, opacity;
-  animation: bfLogoZoomReveal 1.65s cubic-bezier(0.16, 1, 0.3, 1) 1.05s forwards;
+  transform: translate3d(0, 10px, 0) scale(0.92);
+  will-change: transform, opacity, filter;
+  animation: bfLogoZoomReveal 2.28s cubic-bezier(0.16, 1, 0.3, 1) 1.02s forwards;
+}
+
+.bf-logo-glass-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 26px 38px 22px;
+  border-radius: 30px;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(255, 255, 255, 0.03) 50%,
+    rgba(192, 132, 252, 0.07) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 24px 72px rgba(0, 0, 0, 0.42),
+    0 0 60px rgba(56, 189, 248, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(22px) saturate(1.8);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
 }
 
 .bf-logo-emblem-shell {
@@ -261,54 +332,102 @@
   color: rgba(255, 255, 255, 0.56);
 }
 
-/* Subtle Skip button */
+/* Subtle liquid-glass Skip button */
 .bf-skip-btn {
   position: fixed;
   right: 22px;
   bottom: 22px;
   z-index: 6;
-  padding: 6px 14px;
+  padding: 7px 16px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(12, 14, 18, 0.6);
-  color: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(18, 22, 34, 0.48) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 24px rgba(0, 0, 0, 0.28);
+  color: rgba(255, 255, 255, 0.78);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   cursor: pointer;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: color 160ms ease, border-color 160ms ease, background 160ms ease;
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  transition: color 180ms ease, border-color 180ms ease, background 180ms ease, transform 180ms ease;
+  animation: bfRimFade 0.6s cubic-bezier(0.22, 1, 0.36, 1) 2.35s forwards;
 }
 
 .bf-skip-btn:hover,
 .bf-skip-btn:focus-visible {
   color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.42);
-  background: rgba(20, 24, 32, 0.85);
+  border-color: rgba(255, 255, 255, 0.48);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(28, 34, 52, 0.68) 100%);
+  transform: translateY(-1px);
   outline: none;
 }
 
 /* ==========================================================================
    KEYFRAMES
    ========================================================================== */
-@keyframes bfOverlayFadeOut {
-  from {
+@keyframes bfLiquidGlassReveal {
+  0% {
     opacity: 1;
+    backdrop-filter: blur(42px) saturate(1.65) brightness(0.72);
+    -webkit-backdrop-filter: blur(42px) saturate(1.65) brightness(0.72);
+    transform: scale(1);
   }
-  to {
+  58% {
+    opacity: 0.62;
+    backdrop-filter: blur(16px) saturate(1.28) brightness(0.88);
+    -webkit-backdrop-filter: blur(16px) saturate(1.28) brightness(0.88);
+    transform: scale(1.015);
+  }
+  100% {
     opacity: 0;
+    backdrop-filter: blur(0px) saturate(1) brightness(1);
+    -webkit-backdrop-filter: blur(0px) saturate(1) brightness(1);
+    transform: scale(1.025);
   }
 }
 
-@keyframes bfSkipOut {
+@keyframes bfGlassSkipClear {
   from {
     opacity: 1;
+    backdrop-filter: blur(36px) saturate(1.5) brightness(0.75);
+    -webkit-backdrop-filter: blur(36px) saturate(1.5) brightness(0.75);
   }
   to {
     opacity: 0;
+    backdrop-filter: blur(0px) saturate(1) brightness(1);
+    -webkit-backdrop-filter: blur(0px) saturate(1) brightness(1);
   }
+}
+
+@keyframes bfCausticDrift {
+  0% {
+    opacity: 0.65;
+    transform: translate3d(-2%, 2%, 0) scale(1);
+  }
+  52% {
+    opacity: 0.95;
+    transform: translate3d(2%, -2%, 0) scale(1.05);
+  }
+  80% {
+    opacity: 0.45;
+    transform: translate3d(4%, -4%, 0) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(5%, -5%, 0) scale(1.1);
+  }
+}
+
+@keyframes bfRimFade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes bfSkipOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 @keyframes bfAuraLifecycle {
@@ -410,19 +529,27 @@
   100% { opacity: 0; transform: translate(-50%, -50%) translateZ(-12px) scale(0.8); }
 }
 
-/* Gentle cinematic zoom (0.92 -> 1.045, not overly zoomed) */
+/* Gentle cinematic zoom (0.92 -> 1.045), then silky optical dissolve into site */
 @keyframes bfLogoZoomReveal {
   0% {
     opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.92);
+    filter: blur(10px);
+    transform: translate3d(0, 12px, 0) scale(0.92);
   }
-  34% {
+  24% {
     opacity: 1;
+    filter: blur(0px);
     transform: translate3d(0, 0, 0) scale(1.0);
   }
-  100% {
+  62% {
     opacity: 1;
+    filter: blur(0px);
     transform: translate3d(0, 0, 0) scale(1.045);
+  }
+  100% {
+    opacity: 0;
+    filter: blur(12px);
+    transform: translate3d(0, -6px, 0) scale(1.08);
   }
 }
 
@@ -458,6 +585,10 @@
   .bf-flight-path {
     width: min(260px, 72vw);
   }
+  .bf-logo-glass-pill {
+    padding: 20px 26px 18px;
+    border-radius: 24px;
+  }
   .bf-logo-sub {
     font-size: 9.5px;
     letter-spacing: 0.24em;
@@ -473,14 +604,19 @@
   .bf-flight-path,
   .bf-wing-wrap,
   .bf-mote,
-  .bf-word-sheen {
+  .bf-word-sheen,
+  .bf-liquid-caustic {
     animation: none !important;
   }
+  .bf-liquid-glass-backdrop {
+    animation: bfGlassSkipClear 0.5s ease 0.85s forwards;
+  }
   .bf-intro-overlay {
-    animation: bfOverlayFadeOut 0.45s ease 0.9s forwards;
+    animation: bfSkipOut 0.5s ease 0.85s forwards;
   }
   .bf-logo-stage {
     opacity: 1;
+    filter: none;
     transform: none;
     animation: none;
   }
