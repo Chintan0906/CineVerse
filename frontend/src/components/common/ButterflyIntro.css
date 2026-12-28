@@ -1,0 +1,490 @@
+/* ==========================================================================
+   CINEVERSE IRIDESCENT 3D BUTTERFLY INTRO
+   Pure CSS / GPU-composited entrance (no JS animation libraries)
+   Phase 1 (0.0s - 1.05s): Symmetrical 3D glass butterfly materializes & breathes
+   Phase 2 (1.05s - 2.45s): Butterfly flies away; CineVerse logo gently zooms in
+   Phase 3 (2.45s - 3.20s): Deep black veil fades out to reveal the website
+   ========================================================================== */
+
+.bf-intro-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 999999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000000;
+  overflow: hidden;
+  user-select: none;
+  cursor: pointer;
+  animation: bfOverlayFadeOut 0.72s cubic-bezier(0.22, 1, 0.36, 1) 2.52s forwards;
+}
+
+.bf-intro-overlay.is-skipping {
+  animation: bfSkipOut 0.28s ease-out forwards !important;
+  pointer-events: none;
+}
+
+/* Deep dramatic radial prism aura behind butterfly */
+.bf-intro-aura {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(560px, 92vw);
+  height: min(560px, 92vw);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0.72);
+  background: radial-gradient(
+    circle,
+    rgba(56, 189, 248, 0.2) 0%,
+    rgba(124, 58, 237, 0.16) 28%,
+    rgba(236, 72, 153, 0.08) 52%,
+    rgba(0, 0, 0, 0) 74%
+  );
+  filter: blur(34px);
+  opacity: 0;
+  pointer-events: none;
+  animation: bfAuraLifecycle 2.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Ethereal shimmering dust motes */
+.bf-intro-motes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bf-mote {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 12px var(--c), 0 0 22px rgba(255, 255, 255, 0.35);
+  opacity: 0;
+  transform: translate3d(0, 0, 0) scale(0.4);
+  animation: bfMoteDrift var(--dur) cubic-bezier(0.16, 1, 0.3, 1) var(--delay) forwards;
+}
+
+/* ==========================================================================
+   3D BUTTERFLY FLIGHT STAGE
+   ========================================================================== */
+.bf-flight-path {
+  position: relative;
+  z-index: 4;
+  width: clamp(230px, 34vw, 350px);
+  aspect-ratio: 350 / 260;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 960px;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: bfFlightSequence 2.45s cubic-bezier(0.28, 0.06, 0.22, 1) forwards;
+}
+
+.bf-butterfly-3d {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 0 26px rgba(56, 189, 248, 0.32))
+    drop-shadow(0 0 54px rgba(139, 92, 246, 0.24));
+  animation: bfHoverTilt 2.45s ease-in-out forwards;
+}
+
+.bf-wing-wrap {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.bf-wing-wrap.is-left {
+  left: 0;
+  transform-origin: 98.5% 52%;
+  animation: bfWingFlapLeft 2.45s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+}
+
+.bf-wing-wrap.is-right {
+  right: 0;
+  transform-origin: 1.5% 52%;
+  animation: bfWingFlapRight 2.45s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+}
+
+.bf-wing-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.bf-wing-svg.is-mirrored {
+  transform: scaleX(-1);
+}
+
+.bf-body-svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16%;
+  height: 82%;
+  transform: translate(-50%, -48%) translateZ(4px);
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.45));
+}
+
+/* Soft trailing prism glow behind the departing butterfly */
+.bf-wake-glow {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: 44%;
+  height: 44%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) translateZ(-12px);
+  background: radial-gradient(
+    circle,
+    rgba(232, 121, 249, 0.36) 0%,
+    rgba(56, 189, 248, 0.22) 48%,
+    rgba(0, 0, 0, 0) 76%
+  );
+  filter: blur(18px);
+  opacity: 0;
+  animation: bfWakePulse 2.45s ease-out forwards;
+}
+
+/* ==========================================================================
+   CINEVERSE LOGO REVEAL (subtle zoom, NOT over-zoomed)
+   ========================================================================== */
+.bf-logo-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, 8px, 0) scale(0.92);
+  will-change: transform, opacity;
+  animation: bfLogoZoomReveal 1.65s cubic-bezier(0.16, 1, 0.3, 1) 1.05s forwards;
+}
+
+.bf-logo-emblem-shell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 0 24px rgba(56, 189, 248, 0.35))
+    drop-shadow(0 0 42px rgba(168, 85, 247, 0.28));
+}
+
+.bf-logo-wordmark-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 14px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.bf-logo-wordmark {
+  display: inline-flex;
+  align-items: center;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: clamp(26px, 4.4vw, 40px);
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.bf-word-cine {
+  color: #ffffff;
+  text-shadow: 0 0 24px rgba(255, 255, 255, 0.45);
+}
+
+.bf-word-verse {
+  background: linear-gradient(125deg, #67e8f9 0%, #c084fc 48%, #f472b6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
+.bf-word-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-left: 7px;
+  background: #ffffff;
+  box-shadow: 0 0 12px #ffffff, 0 0 20px rgba(103, 232, 249, 0.9);
+}
+
+.bf-word-sheen {
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 55%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  transform: skewX(-24deg);
+  animation: bfSheenSweep 1.05s cubic-bezier(0.22, 1, 0.36, 1) 1.38s forwards;
+}
+
+.bf-logo-sub {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+/* Subtle Skip button */
+.bf-skip-btn {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 6;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 14, 18, 0.6);
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: color 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+
+.bf-skip-btn:hover,
+.bf-skip-btn:focus-visible {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(20, 24, 32, 0.85);
+  outline: none;
+}
+
+/* ==========================================================================
+   KEYFRAMES
+   ========================================================================== */
+@keyframes bfOverlayFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes bfSkipOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes bfAuraLifecycle {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  26% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  58% {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.22);
+  }
+}
+
+@keyframes bfFlightSequence {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.76) rotate(-2deg);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(0, -10px, 0) scale(1.03) rotate(1.5deg);
+  }
+  52% {
+    opacity: 1;
+    transform: translate3d(14px, -24px, 0) scale(0.99) rotate(6deg);
+  }
+  74% {
+    opacity: 0.92;
+    transform: translate3d(24vw, -24vh, 0) scale(0.68) rotate(18deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(58vw, -56vh, 0) scale(0.28) rotate(28deg);
+  }
+}
+
+@keyframes bfHoverTilt {
+  0% {
+    transform: rotateX(18deg);
+  }
+  36% {
+    transform: rotateX(12deg);
+  }
+  58% {
+    transform: rotateX(24deg) rotateZ(-4deg);
+  }
+  100% {
+    transform: rotateX(34deg) rotateZ(12deg);
+  }
+}
+
+/* Independent sculpted 3D wingbeats — calm hover first, faster takeoff flaps */
+@keyframes bfWingFlapLeft {
+  0%   { transform: rotateY(58deg); }
+  12%  { transform: rotateY(10deg); }
+  24%  { transform: rotateY(46deg); }
+  36%  { transform: rotateY(8deg); }
+  46%  { transform: rotateY(62deg); }
+  54%  { transform: rotateY(6deg); }
+  62%  { transform: rotateY(66deg); }
+  70%  { transform: rotateY(8deg); }
+  78%  { transform: rotateY(68deg); }
+  86%  { transform: rotateY(10deg); }
+  94%  { transform: rotateY(66deg); }
+  100% { transform: rotateY(14deg); }
+}
+
+@keyframes bfWingFlapRight {
+  0%   { transform: rotateY(-58deg); }
+  12%  { transform: rotateY(-10deg); }
+  24%  { transform: rotateY(-46deg); }
+  36%  { transform: rotateY(-8deg); }
+  46%  { transform: rotateY(-62deg); }
+  54%  { transform: rotateY(-6deg); }
+  62%  { transform: rotateY(-66deg); }
+  70%  { transform: rotateY(-8deg); }
+  78%  { transform: rotateY(-68deg); }
+  86%  { transform: rotateY(-10deg); }
+  94%  { transform: rotateY(-66deg); }
+  100% { transform: rotateY(-14deg); }
+}
+
+@keyframes bfWakePulse {
+  0%   { opacity: 0; transform: translate(-50%, -50%) translateZ(-12px) scale(0.6); }
+  30%  { opacity: 0.7; transform: translate(-50%, -50%) translateZ(-12px) scale(1.05); }
+  68%  { opacity: 0.9; transform: translate(-50%, -50%) translateZ(-12px) scale(1.25); }
+  100% { opacity: 0; transform: translate(-50%, -50%) translateZ(-12px) scale(0.8); }
+}
+
+/* Gentle cinematic zoom (0.92 -> 1.045, not overly zoomed) */
+@keyframes bfLogoZoomReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.92);
+  }
+  34% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.045);
+  }
+}
+
+@keyframes bfSheenSweep {
+  0% {
+    left: -120%;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    left: 150%;
+    opacity: 0;
+  }
+}
+
+@keyframes bfMoteDrift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx), var(--dy), 0) scale(0.2);
+  }
+}
+
+@media (max-width: 600px) {
+  .bf-flight-path {
+    width: min(260px, 72vw);
+  }
+  .bf-logo-sub {
+    font-size: 9.5px;
+    letter-spacing: 0.24em;
+  }
+  .bf-skip-btn {
+    right: 14px;
+    bottom: 14px;
+  }
+}
+
+/* Respect reduced-motion preference cleanly */
+@media (prefers-reduced-motion: reduce) {
+  .bf-flight-path,
+  .bf-wing-wrap,
+  .bf-mote,
+  .bf-word-sheen {
+    animation: none !important;
+  }
+  .bf-intro-overlay {
+    animation: bfOverlayFadeOut 0.45s ease 0.9s forwards;
+  }
+  .bf-logo-stage {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+  .bf-flight-path {
+    opacity: 0;
+  }
+}

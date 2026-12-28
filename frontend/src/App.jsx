@@ -6,6 +6,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
 import SpotlightSearch from "./components/common/SpotlightSearch";
 import WatchlistPickerModal from "./components/common/WatchlistPickerModal";
+import ButterflyIntro from "./components/common/ButterflyIntro";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 import { CineVerseEmblem } from "./components/common/CineVerseLogo";
 import "./styles/global.css";
@@ -239,6 +240,7 @@ function App() {
     <AuthProvider>
       <ToastProvider>
         <BrowserRouter>
+          <ButterflyIntro />
           <AppRoutes />
           <AppEffects />
           <SpotlightSearch />
