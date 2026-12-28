@@ -63,6 +63,7 @@ const DEFAULT_PREFERENCES = {
   region: "IN",
   languages: [], // ISO 639-1 codes
   services: [], // TMDB watch provider IDs
+  snow: true, // falling snow on the home page
   onboarded: false,
   updatedAt: 0,
 };

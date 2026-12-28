@@ -28,6 +28,7 @@ import CineStreamPlayer from "../components/player/CineStreamPlayer";
 import StreamRecommendations from "../components/player/StreamRecommendations";
 import CineVerseLogo, { CineVerseEmblem } from "../components/common/CineVerseLogo";
 import CinematicSplashScreen from "../components/common/CinematicSplashScreen";
+import Snowfall from "../components/common/Snowfall";
 import { useLibrary } from "../hooks/useLibrary";
 import { useMovies } from "../hooks/useMovies";
 import { useHeroScrollBackdrop } from "../hooks/useHeroScrollBackdrop";
@@ -1302,6 +1303,8 @@ function getCleanMovieSynopsis(movie, genres = []) {
       onKeyDown={handleModalKeyDown}
       tabIndex={-1}
     >
+      <Snowfall />
+
       {/* NAVIGATION */}
       <Navbar
         onHome={showHome}
