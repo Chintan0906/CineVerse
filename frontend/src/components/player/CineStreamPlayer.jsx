@@ -134,8 +134,22 @@ const STREAM_SERVERS = [
     },
   },
   {
-    id: "vidrift",
+    id: "vidstuck",
     name: "Server 3",
+    quality: "1080p HD Stream",
+    speed: "RedFlix · Vidstuck Embed",
+    badge: "Vidstuck",
+    // Vidstuck server from RedFlix (redflix.club), observed via REA on its
+    // play pages: vidstuck.cc embeds keyed directly by TMDB id.
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vidstuck.cc/embed/tv/${tmdbId}/${season || 1}/${episode || 1}?color=E50914`
+        : `https://vidstuck.cc/embed/movie/${tmdbId}?color=E50914`;
+    },
+  },
+  {
+    id: "vidrift",
+    name: "Server 4",
     quality: "1080p / 4K UHD",
     speed: "Ultra CDN + Direct Download",
     badge: "Multi-Source",
@@ -170,7 +184,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "eclipse",
-    name: "Server 4",
+    name: "Server 5",
     quality: "1080p Full HD",
     speed: "Ultra Fast CDN",
     badge: "Fast Mirror",
@@ -183,7 +197,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "animeembed",
-    name: "Server 5",
+    name: "Server 6",
     quality: "1080p Anime / Auto-Skip",
     speed: "Zero-Ad Feed",
     badge: "Anime Mirror",
@@ -194,7 +208,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "quantum",
-    name: "Server 6",
+    name: "Server 7",
     quality: "1080p Ultra HD / Auto-Skip",
     speed: "VIP Mirror",
     badge: "VIP Stream",
@@ -207,7 +221,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "framex",
-    name: "Server 7",
+    name: "Server 8",
     quality: "1080p / 4K Ultra HD",
     speed: "Multi-CDN HLS",
     badge: "Multi-CDN",
@@ -220,7 +234,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "ronin",
-    name: "Server 8",
+    name: "Server 9",
     quality: "1080p Anime / Sub & Dub",
     speed: "High-Speed",
     badge: "HD Mirror",
@@ -232,7 +246,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "pulse",
-    name: "Server 9",
+    name: "Server 10",
     quality: "1080p Mirror",
     speed: "Buffer-Free",
     badge: "Cloud Feed",
@@ -244,7 +258,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "legacy",
-    name: "Server 10",
+    name: "Server 11",
     quality: "1080p Classic",
     speed: "Multi-Mirror Network",
     badge: "Deep Catalog",
@@ -256,7 +270,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidnest",
-    name: "Server 11",
+    name: "Server 12",
     quality: "1080p / 4K HD",
     speed: "VidNest Stream",
     badge: "Clean HD",
@@ -268,7 +282,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidlink",
-    name: "Server 12",
+    name: "Server 13",
     quality: "1080p / 4K Ultra",
     speed: "VidLink Pro",
     badge: "Ultra Clean",
@@ -281,7 +295,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "ythd",
-    name: "Server 13",
+    name: "Server 14",
     quality: "1080p / 4K Max",
     speed: "YTHD Edge",
     badge: "Max Feed",
@@ -293,7 +307,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidrock",
-    name: "Server 14",
+    name: "Server 15",
     quality: "1080p Ultra HD",
     speed: "VidRock Mirror",
     badge: "Fast Mirror",
@@ -305,7 +319,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "cinemaos",
-    name: "Server 15",
+    name: "Server 16",
     quality: "1080p / 4K HD",
     speed: "CinemaOS Player",
     badge: "Multi-Source",
@@ -317,7 +331,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "nxsha",
-    name: "Server 16",
+    name: "Server 17",
     quality: "1080p Multi-Lang",
     speed: "Nxsha Global CDN",
     badge: "Multi-Lang",
@@ -329,7 +343,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vaplayer",
-    name: "Server 17",
+    name: "Server 18",
     quality: "1080p Full HD",
     speed: "VAPlayer Stream",
     badge: "HD Feed",
@@ -341,7 +355,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidspark",
-    name: "Server 18",
+    name: "Server 19",
     quality: "1080p / 4K",
     speed: "VidSpark Pro",
     badge: "Fast CDN",
@@ -353,7 +367,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidcore_net",
-    name: "Server 19",
+    name: "Server 20",
     quality: "1080p / 4K",
     speed: "VidCore Net",
     badge: "Clean UI",
@@ -365,7 +379,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "xpass",
-    name: "Server 20",
+    name: "Server 21",
     quality: "1080p Mirror",
     speed: "Xpass Edge",
     badge: "Backup Feed",
@@ -377,7 +391,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "primesrc",
-    name: "Server 21",
+    name: "Server 22",
     quality: "1080p / 4K HD",
     speed: "PrimeSrc Multi-CDN",
     badge: "Cloud Mirror",
@@ -393,7 +407,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidyst",
-    name: "Server 22",
+    name: "Server 23",
     quality: "1080p / 4K Premium",
     speed: "VidY Edge",
     badge: "HD Stream",
@@ -405,7 +419,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "embed2stream",
-    name: "Server 23",
+    name: "Server 24",
     quality: "1080p Full HD",
     speed: "2Embed Stream",
     badge: "Fast Mirror",
@@ -417,7 +431,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "flicky",
-    name: "Server 24",
+    name: "Server 25",
     quality: "1080p Multi-Source",
     speed: "Flicky Host",
     badge: "Multi-CDN",
@@ -429,7 +443,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "moviesapi",
-    name: "Server 25",
+    name: "Server 26",
     quality: "1080p Bravo Feed",
     speed: "MoviesAPI VIP",
     badge: "VIP Mirror",
@@ -441,7 +455,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vixsrc",
-    name: "Server 26",
+    name: "Server 27",
     quality: "1080p / 4K Pro",
     speed: "VixSrc Edge",
     badge: "4K Stream",
@@ -453,7 +467,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "hdmovies",
-    name: "Server 27",
+    name: "Server 28",
     quality: "1080p Direct Ad-Free",
     speed: "HDMovies Mirror",
     badge: "Ad-Free",
@@ -466,7 +480,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "mplay",
-    name: "Server 28",
+    name: "Server 29",
     quality: "1080p Adaptive HD",
     speed: "MPlay CDN",
     badge: "Fast Mirror",
@@ -478,7 +492,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "bingeapi",
-    name: "Server 29",
+    name: "Server 30",
     quality: "1080p / 4K Ad-Free",
     speed: "BingeAPI Multi-CDN",
     badge: "4K Stream",
@@ -504,7 +518,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "rive",
-    name: "Server 30",
+    name: "Server 31",
     quality: "1080p / Multi-CDN",
     speed: "RiveStream",
     badge: "Multi-Source",
@@ -516,7 +530,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidfast_es",
-    name: "Server 31",
+    name: "Server 32",
     quality: "1080p Spanish Audio",
     speed: "VidFast Pablo CDN",
     badge: "Spanish",
@@ -528,7 +542,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidfast_pt",
-    name: "Server 32",
+    name: "Server 33",
     quality: "1080p Portuguese Audio",
     speed: "VidFast Samba CDN",
     badge: "Portugues",
@@ -540,7 +554,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "autoembed_co",
-    name: "Server 33",
+    name: "Server 34",
     quality: "1080p Adaptive HD",
     speed: "AutoEmbed Multi-Source",
     badge: "Auto Mirror",
@@ -552,7 +566,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidfast_pro",
-    name: "Server 34",
+    name: "Server 35",
     quality: "1080p Ultra Fast",
     speed: "VidFast Pro CDN",
     badge: "Fast Stream",
@@ -564,7 +578,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vembed",
-    name: "Server 35",
+    name: "Server 36",
     quality: "1080p Direct HD",
     speed: "Vembed Click",
     badge: "Cloud Mirror",
@@ -576,7 +590,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidsrc_mov",
-    name: "Server 36",
+    name: "Server 37",
     quality: "1080p Multi-CDN",
     speed: "VidSrcMov Stream",
     badge: "HD Feed",
@@ -588,7 +602,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "embedmaster",
-    name: "Server 37",
+    name: "Server 38",
     quality: "1080p Master Feed",
     speed: "EmbedMaster",
     badge: "Multi-Source",
@@ -600,7 +614,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidgold",
-    name: "Server 38",
+    name: "Server 39",
     quality: "1080p Gold Stream",
     speed: "VidGold Edge",
     badge: "VIP Mirror",
@@ -612,7 +626,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "cinezo",
-    name: "Server 39",
+    name: "Server 40",
     quality: "1080p Live CDN",
     speed: "Cinezo Player",
     badge: "Fast CDN",
@@ -624,7 +638,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidmario",
-    name: "Server 40",
+    name: "Server 41",
     quality: "1080p Full HD",
     speed: "VidMario Player",
     badge: "HD Stream",
@@ -636,7 +650,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidora",
-    name: "Server 41",
+    name: "Server 42",
     quality: "1080p Autoplay HD",
     speed: "Vidora Cloud",
     badge: "Fast Mirror",
@@ -648,7 +662,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidup",
-    name: "Server 42",
+    name: "Server 43",
     quality: "1080p Ultra HD",
     speed: "VidUp Edge",
     badge: "Clean UI",
@@ -660,7 +674,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vumeto",
-    name: "Server 43",
+    name: "Server 44",
     quality: "1080p Live Stream",
     speed: "Vumeto Node",
     badge: "Cloud Feed",
@@ -672,7 +686,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "chillflix",
-    name: "Server 44",
+    name: "Server 45",
     quality: "1080p Smooth HD",
     speed: "Chillflix CDN",
     badge: "Mirror",
@@ -684,7 +698,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidsrc_me",
-    name: "Server 45",
+    name: "Server 46",
     quality: "1080p Deep Catalog",
     speed: "VidSrc.me Edge",
     badge: "Classic HD",
@@ -696,7 +710,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidsrc_sh",
-    name: "Server 46",
+    name: "Server 47",
     quality: "1080p Mirror",
     speed: "VidSrc.sh",
     badge: "Backup Feed",
@@ -708,7 +722,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidfast_net",
-    name: "Server 47",
+    name: "Server 48",
     quality: "1080p Fast CDN",
     speed: "VidFast Net",
     badge: "HD Stream",
@@ -720,7 +734,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "moonflix",
-    name: "Server 48",
+    name: "Server 49",
     quality: "1080p Cinema Stream",
     speed: "Moonflix Node",
     badge: "Multi-CDN",
@@ -732,7 +746,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "lemovie",
-    name: "Server 49",
+    name: "Server 50",
     quality: "1080p Global Mirror",
     speed: "LEMovie Edge",
     badge: "Backup Feed",
@@ -744,7 +758,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "insertunit",
-    name: "Server 50",
+    name: "Server 51",
     quality: "1080p Russian Ad-Free",
     speed: "InsertUnit IMDb Node",
     badge: "Ad-Free",
@@ -757,7 +771,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "frembed_click",
-    name: "Server 51",
+    name: "Server 52",
     quality: "1080p French Ad-Free",
     speed: "Frembed Click Mirror",
     badge: "Ad-Free",
@@ -769,7 +783,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "vidlux",
-    name: "Server 52",
+    name: "Server 53",
     quality: "1080p / 4K Ad-Free",
     speed: "VidLux Stream",
     badge: "Ad-Free",
@@ -781,7 +795,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "streammafia",
-    name: "Server 53",
+    name: "Server 54",
     quality: "1080p Zero-Ad Stream",
     speed: "StreamMafia Node",
     badge: "Ad-Free",
@@ -793,7 +807,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "cinelite",
-    name: "Server 54",
+    name: "Server 55",
     quality: "1080p / 4K Smart Resume",
     speed: "CineLite Embed",
     badge: "Smart Player",
@@ -826,7 +840,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "reanime-hd1",
-    name: "Server 55",
+    name: "Server 56",
     quality: "1080p Anime HD-1",
     speed: "ReAnime · FlixCloud v1",
     badge: "Anime HD-1",
@@ -838,7 +852,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "reanime-hd2",
-    name: "Server 56",
+    name: "Server 57",
     quality: "1080p Anime HD-2",
     speed: "ReAnime · FlixCloud v2",
     badge: "Anime HD-2",
@@ -846,7 +860,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "anikoto-vidstream2",
-    name: "Server 57",
+    name: "Server 58",
     quality: "1080p Anime",
     speed: "AniKoto · MegaPlay",
     badge: "Vidstream-2",
@@ -858,7 +872,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "anikoto-hd2",
-    name: "Server 58",
+    name: "Server 59",
     quality: "1080p Anime",
     speed: "AniKoto · MegaPlay",
     badge: "HD-2",
@@ -867,7 +881,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "anikoto-vidstream1",
-    name: "Server 59",
+    name: "Server 60",
     quality: "1080p Anime",
     speed: "AniKoto · MegaPlay VideoJS",
     badge: "Vidstream-1",
@@ -876,7 +890,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "anikoto-vidplay",
-    name: "Server 60",
+    name: "Server 61",
     quality: "1080p Anime",
     speed: "AniKoto · VidTube",
     badge: "VidPlay",
@@ -885,7 +899,7 @@ const STREAM_SERVERS = [
   },
   {
     id: "redflix",
-    name: "Server 61",
+    name: "Server 62",
     quality: "1080p HD Stream",
     speed: "RedFlix · VidBolt Embed",
     badge: "Redflix",
@@ -895,20 +909,6 @@ const STREAM_SERVERS = [
       return isTv
         ? `https://vidbolt.st/tv/${tmdbId}/${season || 1}/${episode || 1}?theme=E50914&autoPlay=true`
         : `https://vidbolt.st/movie/${tmdbId}?theme=E50914&autoPlay=true`;
-    },
-  },
-  {
-    id: "vidstuck",
-    name: "Server 62",
-    quality: "1080p HD Stream",
-    speed: "RedFlix · Vidstuck Embed",
-    badge: "Vidstuck",
-    // Vidstuck server from RedFlix (redflix.club), observed via REA on its
-    // play pages: vidstuck.cc embeds keyed directly by TMDB id.
-    getUrl: (tmdbId, isTv, season, episode) => {
-      return isTv
-        ? `https://vidstuck.cc/embed/tv/${tmdbId}/${season || 1}/${episode || 1}?color=E50914`
-        : `https://vidstuck.cc/embed/movie/${tmdbId}?color=E50914`;
     },
   },
   {
@@ -1132,16 +1132,18 @@ const SERVERS_PER_PAGE = 4;
 
 // Dedicated server list shown when playing any anime movie or anime series:
 // Current Server 1  -> Anime Server 1 (vidqueen)
-// Current Server 7  -> Anime Server 2 (framex)
-// Current Server 55 -> Anime Server 3 (reanime-hd1)
-// Current Server 56 -> Anime Server 4 (reanime-hd2)
-// Current Server 57 -> Anime Server 5 (anikoto-vidstream2)
-// Current Server 58 -> Anime Server 6 (anikoto-hd2)
-// Current Server 59 -> Anime Server 7 (anikoto-vidstream1)
-// Current Server 60 -> Anime Server 8 (anikoto-vidplay)
+// Current Server 8  -> Anime Server 2 (framex)
+// Current Server 3  -> Anime Server 3 (vidstuck)
+// Current Server 56 -> Anime Server 4 (reanime-hd1)
+// Current Server 57 -> Anime Server 5 (reanime-hd2)
+// Current Server 58 -> Anime Server 6 (anikoto-vidstream2)
+// Current Server 59 -> Anime Server 7 (anikoto-hd2)
+// Current Server 60 -> Anime Server 8 (anikoto-vidstream1)
+// Current Server 61 -> Anime Server 9 (anikoto-vidplay)
 const ANIME_SERVER_IDS = [
   "vidqueen",
   "framex",
+  "vidstuck",
   "reanime-hd1",
   "reanime-hd2",
   "anikoto-vidstream2",
@@ -3372,7 +3374,7 @@ function CineStreamPlayer({
                         <div className="cine-info-callout">
                           <strong>Want ultra-fast playback with direct download support?</strong>
                           <p>
-                            Server 3 provides high-speed multi-quality streams with integrated downloading.
+                            Server 4 provides high-speed multi-quality streams with integrated downloading.
                           </p>
                           <button
                             type="button"
@@ -3387,7 +3389,7 @@ function CineStreamPlayer({
                             }}
                           >
                             <Sparkles size={12} />
-                            <span>Switch to Server 3 (Direct Download)</span>
+                            <span>Switch to Server 4 (Direct Download)</span>
                           </button>
                         </div>
                       )}
