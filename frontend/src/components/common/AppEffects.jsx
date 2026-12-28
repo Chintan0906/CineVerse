@@ -5,6 +5,7 @@ import { useCloudSync } from "../../hooks/useCloudSync";
 import { useLibrary } from "../../hooks/useLibrary";
 import { usePreferences } from "../../hooks/usePreferences";
 import { deliverDueReminders, reminderMessage } from "../../utils/reminders";
+import { startElasticTouch } from "../../utils/elasticTouch";
 import OnboardingModal from "./OnboardingModal";
 
 const REMINDER_CHECK_MS = 30 * 60 * 1000;
@@ -17,6 +18,8 @@ export default function AppEffects() {
   const { showToast } = useToast();
 
   useCloudSync(user);
+
+  useEffect(() => startElasticTouch(), []);
 
   useEffect(() => {
     const root = document.documentElement;

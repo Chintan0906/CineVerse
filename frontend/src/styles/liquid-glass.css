@@ -177,6 +177,30 @@ html body :is(.btn-secondary, .cvf-btn:not(.cvf-btn-primary), .cvf-chip, .cine-s
   }
 }
 
+/* ---------- Elastic touch (see utils/elasticTouch.js) ---------- */
+
+@media (pointer: coarse) {
+  html body :is(button, .cvf-btn, .btn-primary, .btn-secondary) {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Sideways drags stretch these; up and down still scrolls the page.
+     Chips in horizontally scrolling rows are left out so the rows keep scrolling. */
+  html body :is(
+    .btn-primary, .btn-secondary, .cvf-btn, .hero-btn-play, .hero-btn-info, .hero-btn-list,
+    .hero-btn-sound, .nav-search-button, .nav-profile-pill
+  ) {
+    touch-action: pan-y;
+  }
+
+  /* Fixed controls never need to scroll, so they stretch in every direction */
+  html body :is(.framex-bottom-nav, .framex-nav-tab, .cv-snow-toggle) {
+    touch-action: none;
+  }
+}
+
 /* ---------- Fallbacks ---------- */
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
