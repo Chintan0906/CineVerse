@@ -1034,6 +1034,7 @@ function MovieDetails() {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set("play", "true");
+      next.delete("server");
       if (isTvShow) {
         next.set("season", String(targetSeason));
         next.set("episode", String(targetEpisode));
@@ -1055,6 +1056,7 @@ function MovieDetails() {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.delete("play");
+      next.delete("server");
       next.delete("season");
       next.delete("episode");
       return next;

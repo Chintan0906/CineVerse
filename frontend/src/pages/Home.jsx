@@ -974,6 +974,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set("watch", String(movie.id));
+      next.delete("server");
       if (isTv) {
         next.set("type", "tv");
         next.set("season", String(initialSeason));
@@ -1057,6 +1058,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.delete("watch");
+      next.delete("server");
       next.delete("type");
       next.delete("season");
       next.delete("episode");

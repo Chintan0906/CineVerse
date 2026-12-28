@@ -1198,20 +1198,11 @@ function CineStreamPlayer({
   const isAnimeTitle = useMemo(() => isAnimeMedia(media), [media]);
 
   const [activeServer, setActiveServer] = useState(() => {
-    if (media?.resumePlayback && Number(media.currentTime) >= 15) {
-      const resumeServer = STREAM_SERVERS.find((server) => server.id === "vidrift");
-      if (resumeServer) return resumeServer;
-    }
-
     try {
       const urlParams = new URLSearchParams(window.location.search);
       const urlServer = urlParams.get("server");
-      const savedId =
-        urlServer ||
-        localStorage.getItem(STORAGE_KEYS.ACTIVE_SERVER) ||
-        sessionStorage.getItem(STORAGE_KEYS.ACTIVE_SERVER);
-      if (savedId) {
-        const found = STREAM_SERVERS.find((s) => s.id === savedId);
+      if (urlServer) {
+        const found = STREAM_SERVERS.find((s) => s.id === urlServer);
         if (found) return found;
       }
     } catch {
@@ -2203,8 +2194,8 @@ function CineStreamPlayer({
     setIsChanging(true);
     setActiveServer(server);
     try {
-      localStorage.setItem(STORAGE_KEYS.ACTIVE_SERVER, server.id);
-      sessionStorage.setItem(STORAGE_KEYS.ACTIVE_SERVER, server.id);
+      localStorage.removeItem(STORAGE_KEYS.ACTIVE_SERVER);
+      sessionStorage.removeItem(STORAGE_KEYS.ACTIVE_SERVER);
       const url = new URL(window.location.href);
       url.searchParams.set("server", server.id);
       window.history.replaceState({}, "", url.toString());
@@ -3346,7 +3337,7 @@ function CineStreamPlayer({
                         <div className="cine-info-callout">
                           <strong>Want ultra-fast playback with direct download support?</strong>
                           <p>
-                            Server 1 provides high-speed multi-quality streams with zero buffering and integrated downloading.
+                            Server 3 provides high-speed multi-quality streams with integrated downloading.
                           </p>
                           <button
                             type="button"
@@ -3361,7 +3352,7 @@ function CineStreamPlayer({
                             }}
                           >
                             <Sparkles size={12} />
-                            <span>Switch to Server 1 (#1 Fast Stream)</span>
+                            <span>Switch to Server 3 (Direct Download)</span>
                           </button>
                         </div>
                       )}
