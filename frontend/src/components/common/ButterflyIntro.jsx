@@ -55,6 +55,9 @@ export default function ButterflyIntro() {
       // ignore
     }
 
+    // Other animations (the snow) pause while they are hidden behind the intro
+    document.documentElement.classList.add("cv-intro");
+
     const reducedMotion =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -73,6 +76,7 @@ export default function ButterflyIntro() {
 
     return () => {
       window.clearTimeout(timer);
+      document.documentElement.classList.remove("cv-intro");
       window.removeEventListener("keydown", onKeyDown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

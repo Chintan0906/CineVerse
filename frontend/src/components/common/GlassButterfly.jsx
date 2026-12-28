@@ -64,12 +64,6 @@ function Wing({ kind, side, id }) {
           <stop offset="0.5" stopColor="#a5f3fc" stopOpacity="0.2" />
           <stop offset="1" stopColor="#a5f3fc" stopOpacity="0" />
         </radialGradient>
-        <filter id={u("soft")} x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="7" />
-        </filter>
-        <filter id={u("gloss")} x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="2.4" />
-        </filter>
       </defs>
 
       <g transform={side === "left" ? "translate(440 0) scale(-1 1)" : undefined}>
@@ -77,9 +71,12 @@ function Wing({ kind, side, id }) {
         <path d={outline} fill={`url(#${u("tint")})`} />
         <g clipPath={`url(#${u("clip")})`}>
           {/* Thickness: light gathering along the inside of the edge */}
-          <path d={outline} stroke="#dff6ff" strokeWidth="26" opacity="0.5" filter={`url(#${u("soft")})`} />
+          <path d={outline} stroke="#dff6ff" strokeWidth="30" opacity="0.13" />
+          <path d={outline} stroke="#dff6ff" strokeWidth="18" opacity="0.16" />
+          <path d={outline} stroke="#dff6ff" strokeWidth="8" opacity="0.2" />
           <ellipse {...spot} fill={`url(#${u("spot")})`} />
-          <path d={shine} stroke="#ffffff" strokeWidth="9" strokeLinecap="round" opacity="0.7" filter={`url(#${u("gloss")})`} />
+          <path d={shine} stroke="#ffffff" strokeWidth="10" strokeLinecap="round" opacity="0.2" />
+          <path d={shine} stroke="#ffffff" strokeWidth="5" strokeLinecap="round" opacity="0.3" />
         </g>
         {panes.map((pane) => (
           <path key={pane} d={pane} fill="#ffffff" fillOpacity="0.055" stroke={`url(#${u("rim")})`} strokeWidth="0.9" />
@@ -164,6 +161,40 @@ function stroke(phase) {
   return p < 0.4 ? 0.5 + 0.5 * Math.cos((p / 0.4) * Math.PI) : 0.5 - 0.5 * Math.cos(((p - 0.4) / 0.6) * Math.PI);
 }
 
+// Work the whole flight out once, as keyframes. The browser then plays them on its
+// compositor thread, so they stay smooth while the page underneath is still loading.
+function buildKeyframes() {
+  const duration = FLIGHT[FLIGHT.length - 1][0];
+  const steps = Math.round(duration * 60);
+  const tracks = { flight: [], foreLeft: [], foreRight: [], hindLeft: [], hindRight: [] };
+  let phase = 0;
+
+  for (let i = 0; i <= steps; i += 1) {
+    const time = (i / steps) * duration;
+    if (i) phase += beatRate(time) * (duration / steps);
+
+    // The body lifts a little on each downstroke
+    const bob = Math.sin(phase * Math.PI * 2) * 7;
+    tracks.flight.push({
+      opacity: Math.max(0, Math.min(1, sample(time, 5))),
+      transform:
+        `translate3d(${sample(time, 1).toFixed(2)}vw, calc(${sample(time, 2).toFixed(2)}vh + ${bob.toFixed(1)}px), 0) ` +
+        `scale(${sample(time, 3).toFixed(3)}) rotate(${sample(time, 4).toFixed(2)}deg)`,
+    });
+
+    const lag = stroke(phase - 0.08); // hindwings follow a beat behind
+    const fore = (6 + stroke(phase) * 62).toFixed(1);
+    const hind = (8 + lag * 54).toFixed(1);
+    const twist = (lag * 3).toFixed(1);
+    tracks.foreLeft.push({ transform: `rotateY(${fore}deg)` });
+    tracks.foreRight.push({ transform: `rotateY(-${fore}deg)` });
+    tracks.hindLeft.push({ transform: `rotateY(${hind}deg) rotateZ(${twist}deg)` });
+    tracks.hindRight.push({ transform: `rotateY(-${hind}deg) rotateZ(-${twist}deg)` });
+  }
+
+  return { tracks, duration: duration * 1000 };
+}
+
 export default function GlassButterfly() {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const flightRef = useRef(null);
@@ -174,39 +205,14 @@ export default function GlassButterfly() {
     const reduced =
       document.documentElement.dataset.motion === "reduce" ||
       window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    if (!flight || reduced) return undefined;
+    if (!flight?.animate || reduced) return undefined;
 
-    let frame = 0;
-    let start = null;
-    let previous = 0;
-    let phase = 0;
-
-    const tick = (now) => {
-      if (start === null) start = now;
-      const time = (now - start) / 1000;
-      phase += beatRate(time) * Math.min(0.05, time - previous);
-      previous = time;
-
-      // The body lifts a little on each downstroke
-      const bob = Math.sin(phase * Math.PI * 2) * 7;
-      flight.style.opacity = Math.max(0, Math.min(1, sample(time, 5)));
-      flight.style.transform =
-        `translate3d(${sample(time, 1)}vw, calc(${sample(time, 2)}vh + ${bob}px), 0) ` +
-        `scale(${sample(time, 3)}) rotate(${sample(time, 4)}deg)`;
-
-      const fore = 6 + stroke(phase) * 62;
-      const hind = 8 + stroke(phase - 0.08) * 54; // hindwings follow a beat behind
-      const { foreLeft, foreRight, hindLeft, hindRight } = wingRefs.current;
-      if (foreLeft) foreLeft.style.transform = `rotateY(${fore}deg)`;
-      if (foreRight) foreRight.style.transform = `rotateY(${-fore}deg)`;
-      if (hindLeft) hindLeft.style.transform = `rotateY(${hind}deg) rotateZ(${stroke(phase - 0.08) * 3}deg)`;
-      if (hindRight) hindRight.style.transform = `rotateY(${-hind}deg) rotateZ(${-stroke(phase - 0.08) * 3}deg)`;
-
-      if (time < FLIGHT[FLIGHT.length - 1][0]) frame = window.requestAnimationFrame(tick);
-    };
-
-    frame = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(frame);
+    const { tracks, duration } = buildKeyframes();
+    const elements = { flight, ...wingRefs.current };
+    const animations = Object.entries(tracks)
+      .filter(([key]) => elements[key])
+      .map(([key, frames]) => elements[key].animate(frames, { duration, fill: "forwards" }));
+    return () => animations.forEach((animation) => animation.cancel());
   }, []);
 
   const wing = (key, kind, side) => (

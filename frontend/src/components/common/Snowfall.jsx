@@ -42,6 +42,11 @@ function SnowCanvas() {
     };
 
     const draw = (now) => {
+      if (document.documentElement.classList.contains("cv-intro")) {
+        last = now;
+        frame = window.requestAnimationFrame(draw);
+        return;
+      }
       // Cap the step so flakes don't jump after the tab was in the background
       const step = Math.min(0.05, (now - last) / 1000);
       last = now;
