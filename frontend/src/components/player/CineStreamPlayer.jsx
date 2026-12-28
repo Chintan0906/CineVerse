@@ -122,16 +122,16 @@ const STREAM_SERVERS = [
     },
   },
   {
-    id: "quantum",
+    id: "framex",
     name: "Server 2",
-    quality: "1080p Ultra HD / Auto-Skip",
-    speed: "VIP Mirror",
-    badge: "VIP Stream",
+    quality: "1080p / 4K Ultra HD",
+    speed: "Multi-CDN HLS",
+    badge: "Multi-CDN",
     getUrl: (tmdbId, isTv, season, episode, currentTime) => {
-      const startParam = currentTime && Number(currentTime) >= 15 ? `&t=${Math.floor(Number(currentTime))}` : "";
+      const startParam = currentTime && Number(currentTime) >= 15 ? `&progress=${Math.floor(Number(currentTime))}` : "";
       return isTv
-        ? `https://cinesrc.st/embed/tv/${tmdbId}?s=${season || 1}&e=${episode || 1}&color=%23ffffff&autoplay=true&autonext=true&autoskip=true${startParam}`
-        : `https://cinesrc.st/embed/movie/${tmdbId}?color=%23ffffff&autoplay=true&autoskip=true${startParam}`;
+        ? `https://framextv.app/embed/${tmdbId}/${season || 1}/${episode || 1}?autoplay=1&muted=0${startParam}`
+        : `https://framextv.app/embed/${tmdbId}?autoplay=1&muted=0${startParam}`;
     },
   },
   {
@@ -220,16 +220,16 @@ const STREAM_SERVERS = [
     },
   },
   {
-    id: "framex",
+    id: "quantum",
     name: "Server 8",
-    quality: "1080p / 4K Ultra HD",
-    speed: "Multi-CDN HLS",
-    badge: "Multi-CDN",
+    quality: "1080p Ultra HD / Auto-Skip",
+    speed: "VIP Mirror",
+    badge: "VIP Stream",
     getUrl: (tmdbId, isTv, season, episode, currentTime) => {
-      const startParam = currentTime && Number(currentTime) >= 15 ? `&progress=${Math.floor(Number(currentTime))}` : "";
+      const startParam = currentTime && Number(currentTime) >= 15 ? `&t=${Math.floor(Number(currentTime))}` : "";
       return isTv
-        ? `https://framextv.app/embed/${tmdbId}/${season || 1}/${episode || 1}?autoplay=1&muted=0${startParam}`
-        : `https://framextv.app/embed/${tmdbId}?autoplay=1&muted=0${startParam}`;
+        ? `https://cinesrc.st/embed/tv/${tmdbId}?s=${season || 1}&e=${episode || 1}&color=%23ffffff&autoplay=true&autonext=true&autoskip=true${startParam}`
+        : `https://cinesrc.st/embed/movie/${tmdbId}?color=%23ffffff&autoplay=true&autoskip=true${startParam}`;
     },
   },
   {
@@ -1132,7 +1132,7 @@ const SERVERS_PER_PAGE = 4;
 
 // Dedicated server list shown when playing any anime movie or anime series:
 // Current Server 1  -> Anime Server 1 (vidqueen)
-// Current Server 8  -> Anime Server 2 (framex)
+// Current Server 2  -> Anime Server 2 (framex)
 // Current Server 3  -> Anime Server 3 (vidstuck)
 // Current Server 56 -> Anime Server 4 (reanime-hd1)
 // Current Server 57 -> Anime Server 5 (reanime-hd2)
