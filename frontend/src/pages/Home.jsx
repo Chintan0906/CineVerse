@@ -2113,99 +2113,131 @@ function getCleanMovieSynopsis(movie, genres = []) {
         </div>
       )}
 
-      {/* FULL-VIEWPORT THEATER VIDEO PLAYER */}
+      {/* CLASSIC VIDEO PLAYER WITH RIGHT-EDGE SIDEBAR */}
       {(playerMovie || (isStreamingQuery && !isPlayerClosedByUserRef.current)) && (
-        <div className="player-overlay theater-mode">
-          {playerMovie ? (
-            <CineStreamPlayer
-              media={{
-                ...playerMovie,
-                season: playerSeason,
-                episode: playerEpisode,
-                isTV: Boolean(playerMovie.mediaType === "tv" || playerMovie.isTV),
-              }}
-              onClose={handleClosePlayer}
-              onProgress={handlePlayerProgress}
-              onStartOver={(activeMedia, ep) => {
-                startOver(activeMedia || playerMovie, ep);
-                setPlayerMovie((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        currentTime: 0,
-                        progressPercent: 0,
-                        completed: false,
-                        resumePlayback: false,
-                      }
-                    : prev
-                );
-              }}
-              recommendations={streamRecommendations}
-              onSelectRecommendation={handlePlay}
-              seasons={playerSeasons}
-              episodes={playerEpisodes}
-              onSeasonChange={(newSeason) => {
-                setPlayerSeason(newSeason);
-                setPlayerEpisode(1);
-                const updatedMedia = {
-                  ...playerMovie,
-                  season: newSeason,
-                  episode: 1,
-                  currentTime: 0,
-                  progressPercent: 0,
-                  completed: false,
-                  resumePlayback: false,
-                };
-                recordPlay(updatedMedia, { season: newSeason, episode: 1, resetProgress: true });
-                setPlayerMovie(updatedMedia);
-                try {
-                  sessionStorage.setItem("cineverse_current_stream", JSON.stringify(updatedMedia));
-                } catch {}
-                setSearchParams((prev) => {
-                  const next = new URLSearchParams(prev);
-                  next.set("season", String(newSeason));
-                  next.set("episode", "1");
-                  return next;
-                }, { replace: true });
-              }}
-              onEpisodeChange={(newEpisode) => {
-                setPlayerEpisode(newEpisode);
-                const updatedMedia = {
-                  ...playerMovie,
-                  season: playerSeason,
-                  episode: newEpisode,
-                  currentTime: 0,
-                  progressPercent: 0,
-                  completed: false,
-                  resumePlayback: false,
-                };
-                recordPlay(updatedMedia, { season: playerSeason, episode: newEpisode, resetProgress: true });
-                setPlayerMovie(updatedMedia);
-                try {
-                  sessionStorage.setItem("cineverse_current_stream", JSON.stringify(updatedMedia));
-                } catch {}
-                setSearchParams((prev) => {
-                  const next = new URLSearchParams(prev);
-                  next.set("episode", String(newEpisode));
-                  return next;
-                }, { replace: true });
-              }}
-            />
-          ) : (
-            <div className="cine-theater-restoring">
+        <div className={`player-overlay ${lightsOff ? "lights-off" : ""}`}>
+          <div className="player-header">
+            <div className="player-header-title-block">
+              <span className="section-eyebrow">NOW PLAYING</span>
+              <h2>{playerMovie?.title || "Resuming playback..."}</h2>
+            </div>
+            <div className="player-header-actions">
               <button
                 type="button"
-                className="cine-theater-back-btn"
+                className={`lights-toggle-btn ${lightsOff ? "active" : ""}`}
+                onClick={() => setLightsOff((prev) => !prev)}
+                aria-label={lightsOff ? "Turn lights on" : "Turn lights off"}
+                title={lightsOff ? "Lights On" : "Lights Off"}
+              >
+                <Lightbulb size={16} />
+                <span>{lightsOff ? "Lights On" : "Lights Off"}</span>
+              </button>
+              <button
+                type="button"
+                className="icon-button"
                 onClick={handleClosePlayer}
                 aria-label="Close video player"
               >
-                <X size={20} />
+                <X size={24} />
               </button>
-              <Loader2 size={40} className="cv-spin-loader" />
-              <h3>Resuming playback...</h3>
-              <p>Connecting to secure stream servers</p>
             </div>
-          )}
+          </div>
+
+          <div className="player-content">
+            <div className="player-window">
+              {playerMovie ? (
+                <CineStreamPlayer
+                  media={{
+                    ...playerMovie,
+                    season: playerSeason,
+                    episode: playerEpisode,
+                    isTV: Boolean(playerMovie.mediaType === "tv" || playerMovie.isTV),
+                  }}
+                  onClose={handleClosePlayer}
+                  onProgress={handlePlayerProgress}
+                  onStartOver={(activeMedia, ep) => {
+                    startOver(activeMedia || playerMovie, ep);
+                    setPlayerMovie((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            currentTime: 0,
+                            progressPercent: 0,
+                            completed: false,
+                            resumePlayback: false,
+                          }
+                        : prev
+                    );
+                  }}
+                  recommendations={streamRecommendations}
+                  onSelectRecommendation={handlePlay}
+                  seasons={playerSeasons}
+                  episodes={playerEpisodes}
+                  onSeasonChange={(newSeason) => {
+                    setPlayerSeason(newSeason);
+                    setPlayerEpisode(1);
+                    const updatedMedia = {
+                      ...playerMovie,
+                      season: newSeason,
+                      episode: 1,
+                      currentTime: 0,
+                      progressPercent: 0,
+                      completed: false,
+                      resumePlayback: false,
+                    };
+                    recordPlay(updatedMedia, { season: newSeason, episode: 1, resetProgress: true });
+                    setPlayerMovie(updatedMedia);
+                    try {
+                      sessionStorage.setItem("cineverse_current_stream", JSON.stringify(updatedMedia));
+                    } catch {}
+                    setSearchParams((prev) => {
+                      const next = new URLSearchParams(prev);
+                      next.set("season", String(newSeason));
+                      next.set("episode", "1");
+                      return next;
+                    }, { replace: true });
+                  }}
+                  onEpisodeChange={(newEpisode) => {
+                    setPlayerEpisode(newEpisode);
+                    const updatedMedia = {
+                      ...playerMovie,
+                      season: playerSeason,
+                      episode: newEpisode,
+                      currentTime: 0,
+                      progressPercent: 0,
+                      completed: false,
+                      resumePlayback: false,
+                    };
+                    recordPlay(updatedMedia, { season: playerSeason, episode: newEpisode, resetProgress: true });
+                    setPlayerMovie(updatedMedia);
+                    try {
+                      sessionStorage.setItem("cineverse_current_stream", JSON.stringify(updatedMedia));
+                    } catch {}
+                    setSearchParams((prev) => {
+                      const next = new URLSearchParams(prev);
+                      next.set("episode", String(newEpisode));
+                      return next;
+                    }, { replace: true });
+                  }}
+                />
+              ) : (
+                <div className="player-stream-restoring">
+                  <Loader2 size={40} className="cv-spin-loader" />
+                  <h3>Resuming playback...</h3>
+                  <p>Connecting to secure stream servers</p>
+                </div>
+              )}
+            </div>
+            {playerMovie && (
+              <StreamRecommendations
+                movies={streamRecommendations}
+                currentMovie={playerMovie}
+                onPlay={handlePlay}
+                isSaved={isSaved}
+                onToggleWatchlist={toggleWatchlist}
+              />
+            )}
+          </div>
         </div>
       )}
     </div>

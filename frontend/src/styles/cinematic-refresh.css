@@ -10472,9 +10472,61 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Classic player layout paired with fixed rightmost edge sidebar & drawer */
+.cine-stream-container.cine-classic-root {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  position: relative;
+}
+
+.cine-classic-stage {
+  position: relative;
+  width: 100%;
+}
+
+.cine-stream-container.cine-classic-root .cine-screen-box {
+  transition: filter 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: filter, transform;
+}
+
+.cine-stream-container.cine-classic-root .cine-screen-box.is-blurred {
+  filter: blur(18px) brightness(0.42) saturate(1.12);
+  transform: scale(1.015);
+}
+
+.player-stream-restoring {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #050709;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f4f8f7;
+  text-align: center;
+}
+
+.player-stream-restoring h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.player-stream-restoring p {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(244, 248, 247, 0.62);
+}
+
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
   .cine-screen-box.cine-theater-screen,
+  .cine-stream-container.cine-classic-root .cine-screen-box,
   .cine-drawer,
   .cine-edge-toggle,
   .cine-drawer-server-caret,

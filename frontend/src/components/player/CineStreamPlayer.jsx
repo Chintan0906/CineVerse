@@ -2466,12 +2466,12 @@ function CineStreamPlayer({
   };
 
   return (
-    <div className={`cine-stream-container cine-theater-root ${drawerOpen ? "drawer-is-open" : ""}`}>
-      <div className="cine-theater-stage">
-        {/* FULL-VIEWPORT VIDEO PLAYER SCREEN */}
+    <div className={`cine-stream-container cine-classic-root ${drawerOpen ? "drawer-is-open" : ""}`}>
+      <div className="cine-classic-stage">
+        {/* CLASSIC 16:9 VIDEO PLAYER SCREEN */}
         <div
           ref={screenBoxRef}
-          className={`cine-screen-box cine-theater-screen ${isChanging ? "switching" : ""} ${isFullscreen ? "is-fullscreen" : ""} ${drawerOpen ? "is-blurred" : ""}`}
+          className={`cine-screen-box ${isChanging ? "switching" : ""} ${isFullscreen ? "is-fullscreen" : ""} ${drawerOpen ? "is-blurred" : ""}`}
           onDragOver={(e) => {
             e.preventDefault();
             setIsDraggingFile(true);
@@ -2603,19 +2603,6 @@ function CineStreamPlayer({
             />
           )}
         </div>
-
-        {/* QUIET FLOATING BACK / CLOSE BUTTON */}
-        {onClose && !drawerOpen && (
-          <button
-            type="button"
-            className="cine-theater-back-btn"
-            onClick={onClose}
-            aria-label="Close video player"
-            title="Exit player"
-          >
-            <ArrowLeft size={20} strokeWidth={2} />
-          </button>
-        )}
 
         {/* RIGHT-EDGE FLOATING DRAWER HANDLE */}
         {!drawerOpen && (
