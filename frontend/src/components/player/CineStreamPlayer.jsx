@@ -953,6 +953,20 @@ const STREAM_SERVERS = [
         : `https://playapi.cyou/movie/${tmdbId}`;
     },
   },
+  {
+    id: "vidbolt",
+    name: "Server 66",
+    quality: "1080p HD Stream",
+    speed: "Bingr · VidBolt Embed",
+    badge: "Vidbolt",
+    // Vidbolt server from Bingr (bingr.st), observed via REA on its watch
+    // pages: vidbolt.xyz embeds keyed directly by TMDB id.
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://vidbolt.xyz/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://vidbolt.xyz/movie/${tmdbId}`;
+    },
+  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
