@@ -1140,6 +1140,7 @@ const SERVERS_PER_PAGE = 4;
 // Current Server 59 -> Anime Server 7 (anikoto-hd2)
 // Current Server 60 -> Anime Server 8 (anikoto-vidstream1)
 // Current Server 61 -> Anime Server 9 (anikoto-vidplay)
+// Current Server 40 -> Anime Server 10 (cinezo)
 const ANIME_SERVER_IDS = [
   "vidqueen",
   "framex",
@@ -1150,6 +1151,7 @@ const ANIME_SERVER_IDS = [
   "anikoto-hd2",
   "anikoto-vidstream1",
   "anikoto-vidplay",
+  "cinezo",
 ];
 
 function isAnimeMedia(media) {
