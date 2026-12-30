@@ -413,14 +413,6 @@ function MovieCard({
                     {movie.year && <span className="meta-separator">•</span>}
                     <span className="movie-resume-pct-text">{progressPct}%</span>
                   </>
-                ) : movie.duration ? (
-                  <>
-                    <span className="meta-separator">•</span>
-                    <span className="movie-duration">
-                      <Clock3 size={12} />
-                      {movie.duration}
-                    </span>
-                  </>
                 ) : null}
               </>
             )}
