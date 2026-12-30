@@ -48,6 +48,7 @@ const loadAuthPage = () => import("./pages/AuthPage");
 const loadReelsPage = () => import("./pages/ReelsPage");
 const loadMovieReelsPage = () => import("./pages/MovieReelsPage");
 const loadAnimePage = () => import("./pages/AnimePage");
+const loadBollywoodPage = () => import("./pages/BollywoodPage");
 const loadActorPage = () => import("./pages/ActorPage");
 const loadActorsFeedPage = () => import("./pages/ActorsFeedPage");
 const loadOttPage = () => import("./pages/OttPage");
@@ -75,6 +76,7 @@ const AuthPage = lazyWithRetry(loadAuthPage);
 const ReelsPage = lazyWithRetry(loadReelsPage);
 const MovieReelsPage = lazyWithRetry(loadMovieReelsPage);
 const AnimePage = lazyWithRetry(loadAnimePage);
+const BollywoodPage = lazyWithRetry(loadBollywoodPage);
 const ActorPage = lazyWithRetry(loadActorPage);
 const ActorsFeedPage = lazyWithRetry(loadActorsFeedPage);
 const OttPage = lazyWithRetry(loadOttPage);
@@ -177,6 +179,7 @@ function AppRoutes() {
       loadActorPage().catch(() => {});
       loadSearchPage().catch(() => {});
       loadAnimePage().catch(() => {});
+      loadBollywoodPage().catch(() => {});
       loadActorsFeedPage().catch(() => {});
     };
     if (typeof window.requestIdleCallback === "function") {
@@ -205,6 +208,7 @@ function AppRoutes() {
               <Route path="/reels" element={<ReelsPage />} />
               <Route path="/movie-reels" element={<MovieReelsPage />} />
               <Route path="/anime" element={<AnimePage />} />
+              <Route path="/bollywood" element={<BollywoodPage />} />
               <Route path="/actor/:id" element={<ActorPage />} />
               <Route path="/following" element={<ActorsFeedPage />} />
               <Route path="/ott/:slug" element={<OttPage />} />

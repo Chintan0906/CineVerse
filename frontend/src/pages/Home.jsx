@@ -54,6 +54,7 @@ import {
   getNewReleasesRow,
   getSimilarToWatchlistRow,
   getRecommendedActorRow,
+  getBollywoodCatalog,
 } from "../services/movieService";
 import { buildUserTasteProfile, detectUserCountry } from "../utils/recommendationEngine";
 import "../components/hero/HeroSlideshow.css";
@@ -152,6 +153,21 @@ function Home() {
   const [heroIndex, setHeroIndex] = useState(0);
   const [pendingSection, setPendingSection] = useState("");
   const [f1Preview, setF1Preview] = useState({ session: null, weather: null });
+  const [bollywoodMovies, setBollywoodMovies] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    getBollywoodCatalog()
+      .then((catalog) => {
+        if (active && Array.isArray(catalog?.popular) && catalog.popular.length > 0) {
+          setBollywoodMovies(catalog.popular);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1709,6 +1725,33 @@ function getCleanMovieSynopsis(movie, genres = []) {
                   ))}
                 </div>
               </section>
+
+              {/* Bollywood Movies Showcase */}
+              {bollywoodMovies.length > 0 && (
+                <div className="bollywood-home-wrap">
+                  <MovieRow
+                    id="bollywood-movies"
+                    title="Bollywood Movies"
+                    subtitle="Trending Hindi blockbusters, classics &amp; new releases — movies only"
+                    movies={bollywoodMovies}
+                    onSelect={handleSelectMovie}
+                    onPlay={handlePlay}
+                    watchlist={watchlist}
+                    onToggleWatchlist={toggleWatchlist}
+                  />
+                  <div style={{ display: "flex", justifyContent: "flex-end", padding: "0 clamp(16px, 4vw, 56px) 18px", marginTop: "-10px" }}>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => navigate("/bollywood")}
+                      style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "13px", padding: "8px 16px" }}
+                    >
+                      <span>Explore All Bollywood</span>
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {continueWatchingMovies.length > 0 && (
                 <MovieRow

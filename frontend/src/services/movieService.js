@@ -1342,6 +1342,74 @@ export async function getAnimeCatalog() {
   return catalog;
 }
 
+export async function getBollywoodCatalog() {
+  const CACHE_KEY = "cineverse_bollywood_catalog_v1";
+  try {
+    const cachedRaw = sessionStorage.getItem(CACHE_KEY);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw);
+      if (parsed && Array.isArray(parsed.popular) && parsed.popular.length > 0) {
+        return parsed;
+      }
+    }
+  } catch (_) {}
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  const fetchBollywoodList = async (path) => {
+    try {
+      const res = await fetchWithTimeout(`${TMDB_PROXY_URL}${path}`, {}, 8000);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (data.results || [])
+        .filter((item) => item && item.poster_path && item.original_language === "hi")
+        .map((item) => normalizeTMDBMovie({ ...item, media_type: "movie" }, false))
+        .filter((m) => m && m.poster && !m.poster.includes("unsplash"));
+    } catch (_) {
+      return [];
+    }
+  };
+
+  const [popular, latest, action, romance, comedy, thriller, topRated] = await Promise.all([
+    fetchBollywoodList("/discover/movie?with_original_language=hi&include_adult=false&sort_by=popularity.desc&vote_count.gte=25&page=1"),
+    fetchBollywoodList(`/discover/movie?with_original_language=hi&include_adult=false&sort_by=primary_release_date.desc&primary_release_date.lte=${today}&vote_count.gte=8&page=1`),
+    fetchBollywoodList("/discover/movie?with_original_language=hi&include_adult=false&with_genres=28&sort_by=popularity.desc&vote_count.gte=20&page=1"),
+    fetchBollywoodList("/discover/movie?with_original_language=hi&include_adult=false&with_genres=10749&sort_by=popularity.desc&vote_count.gte=20&page=1"),
+    fetchBollywoodList("/discover/movie?with_original_language=hi&include_adult=false&with_genres=35&sort_by=popularity.desc&vote_count.gte=20&page=1"),
+    fetchBollywoodList("/discover/movie?with_original_language=hi&include_adult=false&with_genres=53|80&sort_by=popularity.desc&vote_count.gte=20&page=1"),
+    fetchBollywoodList("/discover/movie?with_original_language=hi&include_adult=false&sort_by=vote_average.desc&vote_count.gte=100&page=1"),
+  ]);
+
+  const seenFeatured = new Set();
+  const featured = [...popular, ...topRated]
+    .filter((item) => {
+      const id = String(item.id);
+      if (seenFeatured.has(id) || !item.backdrop || item.backdrop === item.poster) return false;
+      seenFeatured.add(id);
+      return true;
+    })
+    .slice(0, 7);
+
+  const catalog = {
+    featured,
+    popular,
+    latest,
+    action,
+    romance,
+    comedy,
+    thriller,
+    topRated,
+  };
+
+  if (popular.length > 0) {
+    try {
+      sessionStorage.setItem(CACHE_KEY, JSON.stringify(catalog));
+    } catch (_) {}
+  }
+
+  return catalog;
+}
+
 export async function searchActors(query) {
   const cleanQuery = String(query || "").trim();
   if (!cleanQuery) return [];
