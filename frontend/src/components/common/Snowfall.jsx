@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Snowflake } from "lucide-react";
 import { usePreferences } from "../../hooks/usePreferences";
 import "./Snowfall.css";
+import { isTv } from "../../tv/tvMode";
 
 function createFlake(width, height, y = Math.random() * height) {
   const depth = Math.random();
@@ -84,7 +85,7 @@ export default function Snowfall() {
     preferences.motion === "reduce" ||
     (preferences.motion !== "full" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 
-  if (reducedMotion) return null;
+  if (reducedMotion || isTv) return null;
 
   return (
     <>

@@ -51,6 +51,7 @@ import StreamRecommendations from "../components/player/StreamRecommendations";
 import { useLibrary } from "../hooks/useLibrary";
 import { useToast } from "../context/ToastContext";
 import { useHeroScrollBackdrop } from "../hooks/useHeroScrollBackdrop";
+import { isTv, tvImage } from "../tv/tvMode";
 import { openListPicker } from "../components/common/WatchlistPickerModal";
 import WhereToWatch from "../components/details/WhereToWatch";
 import TitleFacts from "../components/details/TitleFacts";
@@ -1114,18 +1115,18 @@ function MovieDetails() {
         <div
           className={`details-hero-bg ${isTrailerVisible && trailerKey ? "has-trailer" : ""}`}
           style={{
-            backgroundImage: `url("${movie.backdrop || movie.poster}")`,
+            backgroundImage: `url("${tvImage(movie.backdrop || movie.poster)}")`,
           }}
         />
         <div
           className="details-hero-bg-blur"
           style={{
-            backgroundImage: `url("${movie.backdrop || movie.poster}")`,
+            backgroundImage: `url("${tvImage(movie.backdrop || movie.poster)}")`,
           }}
         />
 
         {/* Background Trailer Video */}
-        {isTrailerMounted && trailerKey && !showPlayer && (
+        {isTrailerMounted && trailerKey && !showPlayer && !isTv && (
           <div className={`details-hero-trailer-wrap ${isTrailerVisible ? "visible" : ""}`}>
             <iframe
               ref={trailerIframeRef}
@@ -1581,6 +1582,16 @@ function MovieDetails() {
                       className={`episode-card glass-card ${isCurrent ? "active-episode" : ""}`}
                       style={{ "--stagger-idx": Math.min(epIndex, 11) }}
                       onClick={() => handleStartPlay(selectedSeason, epNum)}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Play episode ${epNum}`}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          handleStartPlay(selectedSeason, epNum);
+                        }
+                      }}
                     >
                       <div className="episode-thumbnail-wrap">
                         <img
@@ -1633,7 +1644,6 @@ function MovieDetails() {
                                   { type: nowWatched ? "success" : "info" }
                                 );
                               }}
-                              onKeyDown={(event) => event.stopPropagation()}
                             >
                               {isWatched ? <CheckCircle2 size={16} aria-hidden="true" /> : <Circle size={16} aria-hidden="true" />}
                             </button>

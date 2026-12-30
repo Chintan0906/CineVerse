@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CineVerseEmblem } from "./CineVerseLogo";
 import GlassButterfly from "./GlassButterfly";
 import "./ButterflyIntro.css";
+import { isTv } from "../../tv/tvMode";
 
 const SESSION_KEY = "cineverse_butterfly_intro_v1";
 const INTRO_DURATION_MS = 3460;
@@ -23,7 +24,8 @@ const PRISM_MOTES = [
 
 export default function ButterflyIntro() {
   const [visible, setVisible] = useState(() => {
-    if (typeof window === "undefined") return false;
+    // Too heavy for most TV processors, so TVs go straight to the site
+    if (typeof window === "undefined" || isTv) return false;
     try {
       return sessionStorage.getItem(SESSION_KEY) !== "1";
     } catch {

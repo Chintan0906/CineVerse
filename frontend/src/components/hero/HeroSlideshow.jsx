@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useLayoutEffect, useRef } from "react";
 import { Play, Info, Plus, Check, ChevronLeft, ChevronRight, Volume2, VolumeX } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { CineVerseEmblem } from "../common/CineVerseLogo";
 import { getMovieById, getTVShowById } from "../../services/movieService";
+import { isTv, tvImage } from "../../tv/tvMode";
 
 function HeroSlideshow({ featuredMovies = [], watchlist = [], onToggleWatchlist, onPlay }) {
   const navigate = useNavigate();
@@ -63,7 +64,7 @@ function HeroSlideshow({ featuredMovies = [], watchlist = [], onToggleWatchlist,
     if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
     revealTimerRef.current = null;
 
-    if (featuredMovies.length === 0) return;
+    if (featuredMovies.length === 0 || isTv) return;
 
     trailerTimerRef.current = setTimeout(() => {
       setIsTrailerMounted(true);
@@ -74,6 +75,17 @@ function HeroSlideshow({ featuredMovies = [], watchlist = [], onToggleWatchlist,
       if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
     };
   }, [currentIndex, featuredMovies.length]);
+
+  // TV: hidden slides drop focus, so move it to the same button on the new slide
+  useLayoutEffect(() => {
+    if (!isTv) return;
+    const focused = document.activeElement;
+    const slide = focused?.closest(".hero-slide-item");
+    if (!slide || slide.classList.contains("active")) return;
+    slide.parentElement
+      .querySelector(`.hero-slide-item.active .${focused.classList[0]}`)
+      ?.focus({ preventScroll: true });
+  }, [currentIndex]);
 
   // 2. Auto-advance to next slide after trailer preview unless paused or unmuted
   useEffect(() => {
@@ -239,12 +251,12 @@ function HeroSlideshow({ featuredMovies = [], watchlist = [], onToggleWatchlist,
               <div
                 className={`hero-slideshow-bg ${isActive ? "active" : ""} ${isActive && isTrailerVisible && slideTrailerKey ? "has-trailer" : ""}`}
                 style={{
-                  backgroundImage: `url("${movie.backdrop || movie.poster}")`,
+                  backgroundImage: `url("${tvImage(movie.backdrop || movie.poster)}")`,
                 }}
               >
                 {index === 0 && (
                   <img
-                    src={movie.backdrop || movie.poster}
+                    src={tvImage(movie.backdrop || movie.poster)}
                     alt=""
                     aria-hidden="true"
                     loading="eager"
@@ -258,7 +270,7 @@ function HeroSlideshow({ featuredMovies = [], watchlist = [], onToggleWatchlist,
                 <div
                   className="hero-slideshow-bg-blur"
                   style={{
-                    backgroundImage: `url("${movie.backdrop || movie.poster}")`,
+                    backgroundImage: `url("${tvImage(movie.backdrop || movie.poster)}")`,
                   }}
                 />
               )}

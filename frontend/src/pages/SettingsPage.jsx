@@ -10,6 +10,7 @@ import { useToast } from "../context/ToastContext";
 import { useSyncStatus } from "../hooks/useCloudSync";
 import { DEFAULT_PROFILE_ID, PROFILE_COLORS, usePreferences } from "../hooks/usePreferences";
 import { notificationPermission, requestNotificationPermission } from "../utils/reminders";
+import { getTvSetting, setTvSetting } from "../tv/tvMode";
 
 function ProfileEditor({ profile, isActive, onSwitch, onUpdate, onRemove }) {
   const [name, setName] = useState(profile.name);
@@ -203,6 +204,31 @@ export default function SettingsPage() {
                     aria-checked={preferences.motion === id}
                     className={`cvf-chip ${preferences.motion === id ? "active" : ""}`}
                     onClick={() => setPreferences({ motion: id })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="cvf-label">
+              TV mode
+              <div className="cvf-row" role="radiogroup" aria-label="TV mode">
+                {[
+                  { id: "auto", label: "Detect automatically" },
+                  { id: "on", label: "On" },
+                  { id: "off", label: "Off" },
+                ].map(({ id, label }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={getTvSetting() === id}
+                    className={`cvf-chip ${getTvSetting() === id ? "active" : ""}`}
+                    onClick={() => {
+                      setTvSetting(id);
+                      // Reload without any ?tv= override so the new choice applies
+                      window.location.assign("/settings");
+                    }}
                   >
                     {label}
                   </button>

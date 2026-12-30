@@ -13,6 +13,8 @@ import "./styles/global.css";
 import "./styles/cinematic-refresh.css";
 import "./styles/features.css";
 import "./styles/liquid-glass.css";
+import TvNavigation from "./tv/TvNavigation";
+import { isTv } from "./tv/tvMode";
 import AppEffects from "./components/common/AppEffects";
 
 function lazyWithRetry(importer) {
@@ -164,12 +166,13 @@ function AppRoutes() {
       }
     };
 
-    document.addEventListener("pointermove", handlePointerMove, { passive: true });
+    if (!isTv) document.addEventListener("pointermove", handlePointerMove, { passive: true });
 
     // Pre-warm lazy route chunks on idle so navigating to Actor / Details / Anime opens instantly
     let idleId = 0;
     let timerId = 0;
     const warmRoutes = () => {
+      if (isTv) return;
       loadMovieDetails().catch(() => {});
       loadActorPage().catch(() => {});
       loadSearchPage().catch(() => {});
@@ -243,6 +246,7 @@ function App() {
           <ButterflyIntro />
           <AppRoutes />
           <AppEffects />
+          <TvNavigation />
           <SpotlightSearch />
           <WatchlistPickerModal />
         </BrowserRouter>

@@ -1,0 +1,213 @@
+/* =====================================================
+   TV MODE  (html[data-tv], see tvMode.js)
+   Readable from the sofa, obvious focus, cheap to draw.
+===================================================== */
+
+/* ---------- Speed: no live blur, filters or heavy shadows ---------- */
+
+html[data-tv] *,
+html[data-tv] *::before,
+html[data-tv] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  text-shadow: none !important;
+  /* Only animate what the GPU can move cheaply */
+  transition-property: transform, opacity, visibility, background-color, border-color, color !important;
+}
+
+html[data-tv] {
+  --lg-fill-chrome: #151d26;
+  --lg-fill-sheet: #111821;
+  --lg-depth: none;
+  --lg-specular: none;
+  scroll-behavior: auto !important;
+}
+
+html[data-tv] :is(.hero-bg-blur, .details-hero-bg-blur, .cv-snow-canvas, .cv-snow-toggle, .auth-aurora, .movie-row-arrow, .hero-btn-sound, .hero-nav-arrow) {
+  display: none !important;
+}
+
+html[data-tv] :is(img, .movie-card, .movie-poster, .hero-fixed-backdrop, .details-fixed-backdrop, .hero-fixed-backdrop *, .details-fixed-backdrop *) {
+  filter: none !important;
+}
+
+html[data-tv] :is(.movie-card, .glass-card, .cvf-card, .episode-card, .actor-card) {
+  box-shadow: none !important;
+}
+
+/* ---------- Ten-foot sizing and TV overscan ---------- */
+
+html[data-tv] .navbar {
+  height: 96px !important;
+  padding: 0 4vw !important;
+}
+
+html[data-tv] :is(.nav-link, .nav-search-button, .nav-profile-pill) {
+  min-height: 54px !important;
+  font-size: 18px !important;
+}
+
+/* The focused and current links always show their label; wide screens show them all */
+html[data-tv] .navbar .nav-link:is(.active, :focus) {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  max-width: none !important;
+  padding: 0 18px !important;
+  gap: 8px !important;
+}
+
+html[data-tv] .navbar .nav-link:is(.active, :focus) > span {
+  max-width: none !important;
+  margin: 0 !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+@media (min-width: 1600px) {
+  html[data-tv] .navbar .nav-links {
+    margin-left: 0 !important;
+  }
+
+  html[data-tv] .navbar .nav-link.nav-link {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    max-width: none !important;
+    padding: 0 16px !important;
+    gap: 8px !important;
+  }
+
+  html[data-tv] .navbar .nav-link.nav-link > span {
+    max-width: none !important;
+    margin: 0 !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* No backdrop blur on TV, so a scrolled bar needs a solid fill to stay readable */
+html[data-tv] body .app-shell > header.navbar.scrolled {
+  background: rgba(7, 10, 14, 0.95) !important;
+}
+
+/* The remote has the navbar and Back; a floating button only gets in the way */
+html[data-tv] .cv-back-to-top {
+  display: none !important;
+}
+
+html[data-tv] :is(.movie-section, .cvf-container) {
+  padding-left: 4vw !important;
+  padding-right: 4vw !important;
+}
+
+html[data-tv] :is(.movie-section-title, .section-title, .cvf-section-title) {
+  font-size: 30px !important;
+}
+
+html[data-tv] :is(.movie-section-subtitle, .details-overview-text, .episode-overview, .cvf-sub, .hero-description) {
+  font-size: 20px !important;
+  line-height: 1.6 !important;
+}
+
+html[data-tv] :is(.movie-card-title, .episode-title, .cvf-poster-caption) {
+  font-size: 19px !important;
+}
+
+html[data-tv] :is(.movie-card-meta, .movie-card-genre, .cvf-poster-meta) {
+  font-size: 15px !important;
+}
+
+html[data-tv] :is(.btn-primary, .btn-secondary, .cvf-btn, .cvf-chip, .hero-btn-play, .hero-btn-info, .cvf-input, .cvf-select, .season-dropdown-pill, .cvf-menu-item) {
+  min-height: 54px !important;
+  font-size: 18px !important;
+}
+
+html[data-tv] .movie-row > .movie-row-item {
+  flex: 0 0 240px !important;
+  width: 240px !important;
+  min-width: 240px !important;
+}
+
+/* Room for the focused card to grow without being clipped */
+html[data-tv] .movie-row {
+  gap: 22px !important;
+  padding: 22px 16px !important;
+  scroll-snap-type: none !important;
+}
+
+/* Card actions live on the title page; the remote moves card to card */
+html[data-tv] .movie-card button {
+  display: none !important;
+}
+
+/* ---------- Focus: unmistakable, and it moves smoothly ---------- */
+
+html[data-tv] :is(a, button, input, select, textarea, [tabindex], [role="button"]):focus {
+  outline: 3px solid #fff !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 8px rgba(117, 227, 205, 0.45) !important;
+}
+
+html[data-tv] :is(.btn-primary, .btn-secondary, .cvf-btn, .cvf-chip, .hero-btn-play, .hero-btn-info, .hero-btn-list, .hero-btn-sound, .nav-link, .nav-search-button, .nav-profile-pill, .cvf-menu-item) {
+  transition: transform 160ms ease-out, background-color 160ms ease-out !important;
+}
+
+html[data-tv] :is(.btn-primary, .btn-secondary, .cvf-btn, .cvf-chip, .hero-btn-play, .hero-btn-info, .hero-btn-list, .hero-btn-sound, .nav-link, .nav-search-button, .nav-profile-pill):focus {
+  transform: scale(1.08) !important;
+}
+
+html[data-tv] :is(.movie-card, .episode-card, .actor-card, .cvf-poster-tile) {
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+}
+
+html[data-tv] :is(.movie-card, .episode-card, .actor-card, .cvf-poster-tile):focus {
+  transform: scale(1.09) !important;
+  position: relative;
+  z-index: 5;
+}
+
+/* ---------- Entrances (transform and opacity only) ---------- */
+
+@keyframes tvRise {
+  from { opacity: 0; transform: translate3d(0, 34px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes tvFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+html[data-tv] .route-transition {
+  animation: tvFade 0.28s ease-out !important;
+}
+
+html[data-tv] :is(.movie-section, .cvf-section) {
+  animation: tvRise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+html[data-tv][data-motion="reduce"] :is(.movie-section, .cvf-section, .route-transition) {
+  animation: none !important;
+}
+
+/* Many Android TVs report a 960x540 screen: keep the hero inside one view */
+@media (max-height: 600px) {
+  html[data-tv] .app-shell > main > .hero-slideshow .hero-slideshow-content {
+    padding-top: 124px !important;
+    padding-bottom: 16px !important;
+    gap: 10px !important;
+  }
+
+  html[data-tv] :is(.hero-slideshow-badge, .hero-slideshow-rank, .hero-slideshow-genres, .hero-slideshow-indicators) {
+    display: none !important;
+  }
+
+  html[data-tv] .hero-slideshow-title {
+    font-size: 40px !important;
+    margin: 0 !important;
+  }
+
+  html[data-tv] .hero-slideshow-description {
+    font-size: 17px !important;
+    -webkit-line-clamp: 2 !important;
+  }
+}
