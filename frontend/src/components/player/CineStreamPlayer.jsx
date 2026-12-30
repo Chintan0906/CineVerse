@@ -967,6 +967,20 @@ const STREAM_SERVERS = [
         : `https://vidbolt.xyz/movie/${tmdbId}`;
     },
   },
+  {
+    id: "ultrashow",
+    name: "Server 67",
+    quality: "1080p HD Stream",
+    speed: "TheOGPirateBot · UltraShow Embed",
+    badge: "UltraShow",
+    // UltraShow server from TheOGPirateBot (theogpiratebot.online), observed
+    // in its player bundle: p.ultrashow.club embeds keyed by TMDB id.
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://p.ultrashow.club/?tmdb_id=${tmdbId}&type=series&s=${season || 1}&e=${episode || 1}&pub=bfalgchpm5e3`
+        : `https://p.ultrashow.club/?tmdb_id=${tmdbId}&pub=bfalgchpm5e3`;
+    },
+  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
