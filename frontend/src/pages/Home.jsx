@@ -15,6 +15,7 @@ import {
   Loader2,
   Share2,
   Lightbulb,
+  RefreshCw,
 } from "lucide-react";
 
 import Navbar from "../components/layout/Navbar";
@@ -42,7 +43,7 @@ import {
   getMovieById,
   getTVShowById,
   getTVSeasonEpisodes,
-  getMoviesByGenre,
+  discoverInfiniteGenre,
   getMovieRecommendations,
   getCuratedRecommendations,
   recordUserStreamingActivity,
@@ -249,6 +250,12 @@ function Home() {
   const [isSearchingGlobal, setIsSearchingGlobal] = useState(false);
   const [genreResults, setGenreResults] = useState([]);
   const [isLoadingGenre, setIsLoadingGenre] = useState(false);
+  const [isLoadingMoreGenre, setIsLoadingMoreGenre] = useState(false);
+  const [genrePage, setGenrePage] = useState(1);
+  const [genreHasMore, setGenreHasMore] = useState(false);
+  const [genreSeed, setGenreSeed] = useState(() => Date.now() + Math.floor(Math.random() * 100000));
+  const [genreQuery, setGenreQuery] = useState("");
+  const genreSentinelRef = useRef(null);
 
   useEffect(() => {
     if (!pendingSection || !["Home", "Watchlist"].includes(activeTab)) return undefined;
@@ -739,46 +746,117 @@ function getCleanMovieSynopsis(movie, genres = []) {
     };
   }, [searchQuery]);
 
-  // Live TMDB genre discovery across worldwide movies, series & anime
-  useEffect(() => {
-    const effectiveGenre =
-      activeGenre !== "All"
-        ? activeGenre
-        : activeType === "anime"
-        ? "Animation"
-        : null;
+  // Live infinite shuffled TMDB genre discovery across worldwide movies, series & anime
+  const hasLiveDiscover = activeGenre !== "All" || activeType !== "all" || activeYear !== "all";
 
-    if (!effectiveGenre) {
+  useEffect(() => {
+    if (!hasLiveDiscover) {
       setGenreResults([]);
+      setGenrePage(1);
+      setGenreHasMore(false);
       setIsLoadingGenre(false);
+      setIsLoadingMoreGenre(false);
       return undefined;
     }
 
+    const controller = new AbortController();
     let active = true;
     setGenreResults([]);
+    setGenrePage(1);
+    setGenreHasMore(false);
     setIsLoadingGenre(true);
 
-    getMoviesByGenre(effectiveGenre)
-      .then((data) => {
-        if (!active) return;
-        if (data && data.length > 0) {
-          setGenreResults(data.map(normalize).filter(Boolean));
-        }
+    discoverInfiniteGenre({
+      genre: activeGenre,
+      type: activeType,
+      year: activeYear,
+      sortBy,
+      page: 1,
+      seed: genreSeed,
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (!active || controller.signal.aborted) return;
+        const normalized = (res.items || []).map(normalize).filter(Boolean);
+        setGenreResults(normalized);
+        setGenrePage(1);
+        setGenreHasMore(Boolean(res.hasMore));
       })
       .catch((err) => {
-        console.error("Genre fetch error:", err);
+        if (err?.name !== "AbortError") console.error("Genre fetch error:", err);
       })
       .finally(() => {
-        if (active) setIsLoadingGenre(false);
+        if (active && !controller.signal.aborted) setIsLoadingGenre(false);
       });
 
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [activeGenre, activeType]);
+  }, [hasLiveDiscover, activeGenre, activeType, activeYear, sortBy, genreSeed]);
 
-  // Local filtering when a genre chip is clicked + expanded TMDB genre results
+  const loadMoreGenreTitles = useCallback(async () => {
+    if (!hasLiveDiscover || isLoadingGenre || isLoadingMoreGenre || !genreHasMore) return;
+    const nextPage = genrePage + 1;
+    setIsLoadingMoreGenre(true);
+    try {
+      const res = await discoverInfiniteGenre({
+        genre: activeGenre,
+        type: activeType,
+        year: activeYear,
+        sortBy,
+        page: nextPage,
+        seed: genreSeed,
+      });
+      const incoming = (res.items || []).map(normalize).filter(Boolean);
+      setGenreResults((prev) => {
+        const seen = new Set(
+          prev.map((m) => `${m.mediaType || (m.isTV ? "tv" : "movie")}:${m.id || m.tmdbId}`)
+        );
+        const fresh = incoming.filter((m) => {
+          const k = `${m.mediaType || (m.isTV ? "tv" : "movie")}:${m.id || m.tmdbId}`;
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+        return [...prev, ...fresh];
+      });
+      setGenrePage(nextPage);
+      setGenreHasMore(Boolean(res.hasMore));
+    } catch {
+      setGenreHasMore(false);
+    } finally {
+      setIsLoadingMoreGenre(false);
+    }
+  }, [hasLiveDiscover, isLoadingGenre, isLoadingMoreGenre, genreHasMore, genrePage, activeGenre, activeType, activeYear, sortBy, genreSeed]);
+
+  // Automatic infinite scroll when sentinel enters viewport
+  useEffect(() => {
+    if (!hasLiveDiscover || !genreHasMore || isLoadingGenre || searchQuery.trim()) return undefined;
+    const el = genreSentinelRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          loadMoreGenreTitles();
+        }
+      },
+      { rootMargin: "420px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasLiveDiscover, genreHasMore, isLoadingGenre, searchQuery, loadMoreGenreTitles]);
+
+  const handleShuffleGenre = useCallback(() => {
+    setGenreSeed(Date.now() + Math.floor(Math.random() * 100000));
+  }, []);
+
+  // Local filtering when a genre chip is clicked + live infinite TMDB results
   const genreFilteredMovies = useMemo(() => {
+    if (!hasLiveDiscover) return movies;
+    if (genreResults.length > 0) return genreResults;
+    if (isLoadingGenre) return [];
     const effectiveGenre =
       activeGenre !== "All"
         ? activeGenre
@@ -786,9 +864,8 @@ function getCleanMovieSynopsis(movie, genres = []) {
         ? "Animation"
         : "All";
     if (effectiveGenre === "All") return movies;
-    if (genreResults.length > 0) return genreResults;
     return movies.filter((movie) => matchesGenreLabel(movie.genres || [movie.genre], effectiveGenre));
-  }, [movies, activeGenre, genreResults]);
+  }, [movies, hasLiveDiscover, activeGenre, activeType, genreResults, isLoadingGenre]);
 
   // Display results when searching or filtering
   const displayedSearchResults = useMemo(() => {
@@ -844,6 +921,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
       results = genreFilteredMovies;
     }
 
+    const innerQ = genreQuery.trim().toLowerCase();
     const filtered = results.filter((movie) => {
       const isTv = Boolean(movie.mediaType === "tv" || movie.isTV);
       const matchesType =
@@ -856,8 +934,17 @@ function getCleanMovieSynopsis(movie, genres = []) {
       const matchesGenre =
         activeGenre === "All" || matchesGenreLabel(movie.genres || [movie.genre], activeGenre);
       const matchesYear = activeYear === "all" || String(movie.year || "") === activeYear;
-      return matchesType && matchesGenre && matchesYear;
+      const matchesInnerSearch =
+        !innerQ ||
+        (movie.title || "").toLowerCase().includes(innerQ) ||
+        (movie.overview || movie.description || "").toLowerCase().includes(innerQ);
+      return matchesType && matchesGenre && matchesYear && matchesInnerSearch;
     });
+
+    // Preserve shuffled live order for default "popular" discovery browsing
+    if (!trimmed && sortBy === "popular" && hasLiveDiscover) {
+      return filtered;
+    }
 
     return [...filtered].sort((a, b) => {
       if (sortBy === "title") return String(a.title || "").localeCompare(String(b.title || ""));
@@ -869,7 +956,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
         Math.min(Number(x?.popularity) || 0, 120) * 0.25;
       return scoreOf(b) - scoreOf(a);
     });
-  }, [searchQuery, globalSearchResults, movies, genreFilteredMovies, activeType, activeGenre, activeYear, sortBy]);
+  }, [searchQuery, globalSearchResults, movies, genreFilteredMovies, activeType, activeGenre, activeYear, sortBy, genreQuery, hasLiveDiscover]);
 
   const hasBrowseFilters = activeGenre !== "All" || activeType !== "all" || activeYear !== "all";
 
@@ -879,6 +966,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
     setActiveYear("all");
     setSortBy("popular");
     setSearchQuery("");
+    setGenreQuery("");
     setGlobalSearchResults([]);
   }
 
@@ -1461,6 +1549,8 @@ function getCleanMovieSynopsis(movie, genres = []) {
                     onClick={() => {
                       setActiveGenre(genre);
                       setSearchQuery("");
+                      setGenreQuery("");
+                      setGenreSeed(Date.now() + Math.floor(Math.random() * 100000));
                     }}
                   >
                     {genre}
@@ -1528,7 +1618,7 @@ function getCleanMovieSynopsis(movie, genres = []) {
           {/* WORLDWIDE SEARCH OR GENRE FILTER RESULTS GRID */}
           {(searchQuery || hasBrowseFilters) && !["Watchlist", "History"].includes(activeTab) && (
             <div className="search-grid-wrapper">
-              <div className="search-grid-header">
+                <div className="search-grid-header" style={{ flexWrap: "wrap", gap: "12px" }}>
                 <div>
                   <h3 className="search-grid-title">
                     {searchQuery
@@ -1539,37 +1629,129 @@ function getCleanMovieSynopsis(movie, genres = []) {
                     {isSearchingGlobal
                       ? "Querying TMDB international database..."
                       : isLoadingGenre
-                      ? `Searching TMDB worldwide archives for ${activeGenre}...`
-                    : `${displayedSearchResults.length} ${displayedSearchResults.length === 1 ? "title" : "titles"}${sortBy === "popular" ? " · most popular" : sortBy === "top_rated" ? " · top rated" : sortBy === "newest" ? " · newest first" : " · A–Z"}`}
+                      ? `Shuffling infinite ${activeGenre !== "All" ? activeGenre : ""} catalogue from TMDB...`
+                      : `${displayedSearchResults.length} ${displayedSearchResults.length === 1 ? "title" : "titles"} loaded${genreHasMore && !searchQuery ? " · scroll for more" : ""}${sortBy === "popular" ? " · shuffled live" : sortBy === "top_rated" ? " · top rated" : sortBy === "newest" ? " · newest first" : " · A–Z"}`}
                   </p>
                 </div>
-                {(searchQuery || hasBrowseFilters) && (
-                  <button
-                    className="btn-secondary"
-                    onClick={clearBrowseFilters}
-                  >
-                    Clear filters
-                  </button>
-                )}
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                  {!searchQuery && hasLiveDiscover && (
+                    <>
+                      <div
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "6px",
+                          padding: "0 12px",
+                          height: "36px",
+                          borderRadius: "999px",
+                          background: "rgba(255,255,255,0.06)",
+                          border: "1px solid rgba(255,255,255,0.14)",
+                        }}
+                      >
+                        <Search size={14} style={{ opacity: 0.65 }} />
+                        <input
+                          type="text"
+                          value={genreQuery}
+                          onChange={(e) => setGenreQuery(e.target.value)}
+                          placeholder={`Filter in ${activeGenre !== "All" ? activeGenre : "results"}...`}
+                          aria-label="Filter within current genre results"
+                          style={{
+                            background: "transparent",
+                            border: 0,
+                            outline: "none",
+                            color: "#fff",
+                            fontSize: "13px",
+                            width: "150px",
+                          }}
+                        />
+                        {genreQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setGenreQuery("")}
+                            aria-label="Clear genre filter"
+                            style={{ background: "transparent", border: 0, color: "rgba(255,255,255,0.7)", cursor: "pointer", padding: 0, display: "inline-flex" }}
+                          >
+                            <X size={13} />
+                          </button>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={handleShuffleGenre}
+                        disabled={isLoadingGenre}
+                        style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+                        title="Shuffle a fresh set of titles"
+                      >
+                        <RefreshCw size={14} className={isLoadingGenre ? "cv-spin-loader" : ""} />
+                        <span>Shuffle</span>
+                      </button>
+                    </>
+                  )}
+                  {(searchQuery || hasBrowseFilters) && (
+                    <button
+                      className="btn-secondary"
+                      onClick={clearBrowseFilters}
+                    >
+                      Clear filters
+                    </button>
+                  )}
+                </div>
               </div>
 
               {displayedSearchResults.length > 0 ? (
-                <div className="search-results-grid">
-                  {displayedSearchResults.map((movie, idx) => (
-                    <MovieCard
-                      key={`${movie.mediaType || (movie.isTV ? "tv" : "movie")}-${movie.id || movie.tmdbId}-${idx}`}
-                      movie={movie}
-                      onSelect={handleSelectMovie}
-                      onPlay={handlePlay}
-                      isSaved={isSaved(movie.id)}
-                      onToggleWatchlist={toggleWatchlist}
-                    />
-                  ))}
-                </div>
-              ) : isSearchingGlobal ? (
+                <>
+                  <div className="search-results-grid">
+                    {displayedSearchResults.map((movie, idx) => (
+                      <MovieCard
+                        key={`${movie.mediaType || (movie.isTV ? "tv" : "movie")}-${movie.id || movie.tmdbId}-${idx}`}
+                        movie={movie}
+                        onSelect={handleSelectMovie}
+                        onPlay={handlePlay}
+                        isSaved={isSaved(movie.id)}
+                        onToggleWatchlist={toggleWatchlist}
+                      />
+                    ))}
+                  </div>
+                  {!searchQuery && hasLiveDiscover && genreHasMore && (
+                    <div
+                      ref={genreSentinelRef}
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "12px",
+                        padding: "32px 0 12px",
+                      }}
+                    >
+                      {isLoadingMoreGenre ? (
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: "10px", color: "rgba(255,255,255,0.72)", fontSize: "14px" }}>
+                          <Loader2 size={20} className="cv-spin-loader" />
+                          <span>Loading more {activeGenre !== "All" ? activeGenre : ""} titles...</span>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={loadMoreGenreTitles}
+                          style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}
+                        >
+                          <RefreshCw size={14} />
+                          <span>Load more titles</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </>
+              ) : isSearchingGlobal || isLoadingGenre ? (
                 <div className="search-loading-state" style={{ textAlign: "center", padding: "60px 20px" }}>
                   <Loader2 size={36} className="cv-spin-loader" style={{ margin: "0 auto 16px", color: "#ffffff" }} />
-                  <p style={{ color: "rgba(255,255,255,0.7)", fontSize: "15px" }}>Searching worldwide cinema archives for "{searchQuery}"...</p>
+                  <p style={{ color: "rgba(255,255,255,0.7)", fontSize: "15px" }}>
+                    {isSearchingGlobal
+                      ? `Searching worldwide cinema archives for "${searchQuery}"...`
+                      : `Shuffling live ${activeGenre !== "All" ? activeGenre : ""} catalogue...`}
+                  </p>
                 </div>
               ) : (
                 <div className="empty-state">

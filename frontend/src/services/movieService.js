@@ -1239,6 +1239,166 @@ export async function getMoviesByGenre(genre) {
   return list.filter((m) => matchesGenreLabel(m.genres || [m.genre], clean));
 }
 
+function createSeededRng(seed) {
+  let state = (Number(seed) || Date.now()) >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleWithSeed(array, seed) {
+  const rng = createSeededRng(seed);
+  const copy = [...array];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * Live infinite-scroll TMDB discovery with seeded per-visit page shuffling.
+ * Calling with a new `seed` gives a completely fresh order every time a user
+ * clicks a genre pill, opens the section, or presses Shuffle — and incrementing
+ * `page` pulls the next unvisited TMDB page for deep infinite scrolling.
+ */
+export async function discoverInfiniteGenre({
+  genre = "All",
+  type = "all",
+  year = "all",
+  sortBy = "popular",
+  page = 1,
+  seed = 1,
+  signal,
+} = {}) {
+  const MAX_SHUFFLE_PAGES = 20;
+  const gKey = String(genre || "All").toLowerCase().trim();
+  const isSpecificGenre = gKey !== "all";
+  const gInfo = isSpecificGenre ? OTT_GENRE_PARAM[gKey] || null : null;
+  const isAnimeType = type === "anime";
+  const includeMovies = type === "all" || type === "movie" || isAnimeType;
+  const hasExactTv = !isSpecificGenre || Boolean(gInfo?.tv);
+  const includeTv = type === "series" || (hasExactTv && (type === "all" || isAnimeType));
+
+  // For default "popular" discovery, traverse TMDB pages 1..20 in a freshly shuffled order per seed
+  const tmdbPage =
+    sortBy === "popular"
+      ? shuffleWithSeed(
+          Array.from({ length: MAX_SHUFFLE_PAGES }, (_, idx) => idx + 1),
+          seed
+        )[(Math.max(1, page) - 1) % MAX_SHUFFLE_PAGES]
+      : Math.max(1, page);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const movieSort =
+    sortBy === "top_rated"
+      ? "vote_average.desc"
+      : sortBy === "newest"
+      ? "primary_release_date.desc"
+      : "popularity.desc";
+  const tvSort =
+    sortBy === "top_rated"
+      ? "vote_average.desc"
+      : sortBy === "newest"
+      ? "first_air_date.desc"
+      : "popularity.desc";
+
+  const mMinVotes =
+    sortBy === "top_rated" ? 250 : sortBy === "newest" ? 10 : isAnimeType ? 25 : 40;
+  const tMinVotes =
+    sortBy === "top_rated" ? 120 : sortBy === "newest" ? 5 : isAnimeType ? 25 : 20;
+
+  const movieGenreIds = [
+    ...(isAnimeType ? [16] : []),
+    ...(gInfo?.movie ? [gInfo.movie] : []),
+  ].filter((v, i, a) => a.indexOf(v) === i);
+  const tvGenreIds = [
+    ...(isAnimeType ? [16] : []),
+    ...(gInfo?.tv ? [gInfo.tv] : []),
+  ].filter((v, i, a) => a.indexOf(v) === i);
+
+  const mParams = new URLSearchParams({
+    include_adult: "false",
+    sort_by: movieSort,
+    "vote_count.gte": String(mMinVotes),
+    page: String(tmdbPage),
+  });
+  if (movieGenreIds.length > 0) mParams.set("with_genres", movieGenreIds.join(","));
+  if (isAnimeType) mParams.set("with_original_language", "ja");
+  if (year && year !== "all") mParams.set("primary_release_year", String(year));
+  if (sortBy === "newest") mParams.set("primary_release_date.lte", today);
+
+  const tParams = new URLSearchParams({
+    include_adult: "false",
+    sort_by: tvSort,
+    "vote_count.gte": String(tMinVotes),
+    page: String(tmdbPage),
+  });
+  if (tvGenreIds.length > 0) tParams.set("with_genres", tvGenreIds.join(","));
+  if (isAnimeType) tParams.set("with_original_language", "ja");
+  if (year && year !== "all") tParams.set("first_air_date_year", String(year));
+  if (sortBy === "newest") tParams.set("first_air_date.lte", today);
+
+  const fetchJson = async (url) => {
+    try {
+      const res = await fetchWithTimeout(url, signal ? { signal } : {}, 6500);
+      if (!res.ok) return { results: [], total_pages: 1 };
+      return await res.json();
+    } catch {
+      return { results: [], total_pages: 1 };
+    }
+  };
+
+  const [mData, tData] = await Promise.all([
+    includeMovies
+      ? fetchJson(`${TMDB_PROXY_URL}/discover/movie?${mParams.toString()}`)
+      : Promise.resolve({ results: [], total_pages: 0 }),
+    includeTv
+      ? fetchJson(`${TMDB_PROXY_URL}/discover/tv?${tParams.toString()}`)
+      : Promise.resolve({ results: [], total_pages: 0 }),
+  ]);
+
+  const mItems = (mData.results || [])
+    .filter((m) => m && m.poster_path)
+    .map((m) => normalizeTMDBMovie(m, false))
+    .filter(Boolean);
+  const tItems = (tData.results || [])
+    .filter((t) => t && t.poster_path)
+    .map((t) => normalizeTMDBMovie(t, true))
+    .filter(Boolean);
+
+  let merged = dedupeTypedTitles([...mItems, ...tItems]);
+  if (sortBy === "popular") {
+    merged = shuffleWithSeed(merged, seed * 31 + page);
+  } else if (sortBy === "top_rated") {
+    merged.sort((a, b) => parseFloat(b.rating) - parseFloat(a.rating));
+  } else if (sortBy === "newest") {
+    merged.sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
+  } else if (sortBy === "title") {
+    merged.sort((a, b) => String(a.title || "").localeCompare(String(b.title || "")));
+  }
+
+  const maxRemotePages = Math.max(
+    Number(mData.total_pages) || 0,
+    Number(tData.total_pages) || 0
+  );
+  const cappedTotal =
+    sortBy === "popular"
+      ? Math.min(MAX_SHUFFLE_PAGES, Math.max(page, maxRemotePages || MAX_SHUFFLE_PAGES))
+      : Math.min(50, Math.max(1, maxRemotePages || 1));
+
+  return {
+    items: merged,
+    page,
+    totalPages: cappedTotal,
+    hasMore: page < cappedTotal && merged.length > 0,
+  };
+}
+
 export async function getMovieRecommendations(id, type) {
   try {
     const query = type ? `?type=${encodeURIComponent(type)}` : "";
