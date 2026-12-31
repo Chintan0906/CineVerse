@@ -981,73 +981,6 @@ const STREAM_SERVERS = [
         : `https://p.ultrashow.club/?tmdb_id=${tmdbId}&pub=bfalgchpm5e3`;
     },
   },
-  {
-    id: "toonix-ani",
-    name: "Server 68",
-    quality: "HD Anime",
-    speed: "Toonix · ANI Stream",
-    badge: "ANI",
-    // Toonix (toonix.bond) "ANI" server (key `ra`), observed via REA on its
-    // watch pages: signed /api/stream/s/ HLS behind its own player. No public
-    // TMDB embed exists, so this opens the title on Toonix itself.
-    getUrl: (tmdbId, isTv, season, episode, currentTime, media) => {
-      void tmdbId;
-      void currentTime;
-      const slug = String(media?.title || "")
-        .toLowerCase()
-        .replace(/['’]/g, "")
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "");
-      if (!slug) return "https://toonix.bond/";
-      return isTv
-        ? `https://toonix.bond/show/${slug}/${Math.max(0, (Number(season) || 1) - 1)}/${episode || 1}`
-        : `https://toonix.bond/watch/${slug}`;
-    },
-  },
-  {
-    id: "toonix-sora",
-    name: "Server 69",
-    quality: "HD Anime",
-    speed: "Toonix · SORA Hydrax",
-    badge: "SORA",
-    // Toonix "SORA" server (key `ad-hx`, Hydrax): signed /api/hydrax/ direct
-    // stream with /api/embed/ iframe fallback, behind its own player.
-    getUrl: (tmdbId, isTv, season, episode, currentTime, media) => {
-      void tmdbId;
-      void currentTime;
-      const slug = String(media?.title || "")
-        .toLowerCase()
-        .replace(/['’]/g, "")
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "");
-      if (!slug) return "https://toonix.bond/";
-      return isTv
-        ? `https://toonix.bond/show/${slug}/${Math.max(0, (Number(season) || 1) - 1)}/${episode || 1}`
-        : `https://toonix.bond/watch/${slug}`;
-    },
-  },
-  {
-    id: "toonix-legacy",
-    name: "Server 70",
-    quality: "HD Anime",
-    speed: "Toonix · Legacy HLSFast",
-    badge: "Legacy",
-    // Toonix "Legacy" backup server: signed HLS on hlsfast*.workers.dev
-    // edges, only reachable through Toonix's own player session.
-    getUrl: (tmdbId, isTv, season, episode, currentTime, media) => {
-      void tmdbId;
-      void currentTime;
-      const slug = String(media?.title || "")
-        .toLowerCase()
-        .replace(/['’]/g, "")
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "");
-      if (!slug) return "https://toonix.bond/";
-      return isTv
-        ? `https://toonix.bond/show/${slug}/${Math.max(0, (Number(season) || 1) - 1)}/${episode || 1}`
-        : `https://toonix.bond/watch/${slug}`;
-    },
-  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
@@ -1236,9 +1169,6 @@ const SERVERS_PER_PAGE = 4;
 // Current Server 60 -> Anime Server 8 (anikoto-vidstream1)
 // Current Server 61 -> Anime Server 9 (anikoto-vidplay)
 // Current Server 40 -> Anime Server 10 (cinezo)
-// Current Server 68 -> Anime Server 11 (toonix-ani)
-// Current Server 69 -> Anime Server 12 (toonix-sora)
-// Current Server 70 -> Anime Server 13 (toonix-legacy)
 const ANIME_SERVER_IDS = [
   "vidqueen",
   "framex",
@@ -1250,9 +1180,6 @@ const ANIME_SERVER_IDS = [
   "anikoto-vidstream1",
   "anikoto-vidplay",
   "cinezo",
-  "toonix-ani",
-  "toonix-sora",
-  "toonix-legacy",
 ];
 
 function isAnimeMedia(media) {
