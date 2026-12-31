@@ -12,6 +12,15 @@ import {
   SlidersHorizontal,
   Flame,
   User,
+  Mic,
+  MicOff,
+  History,
+  Trash2,
+  Layers,
+  Bookmark,
+  Tag,
+  Building2,
+  TrendingUp,
 } from "lucide-react";
 
 import Navbar from "../components/layout/Navbar";
@@ -20,6 +29,12 @@ import MovieCard from "../components/movie/MovieCard";
 import {
   searchMovies,
   searchActors,
+  searchCollections,
+  searchKeywords,
+  searchCompanies,
+  findByExternalId,
+  discoverByKeywordId,
+  discoverByCompanyId,
   getRecommendedDiscoveries,
   getMovies,
   prefetchActorById,
@@ -29,8 +44,35 @@ import { useLibrary } from "../hooks/useLibrary";
 import { usePreferences, LANGUAGE_OPTIONS, applyDiscoverSafety } from "../hooks/usePreferences";
 import { tmdbList } from "../services/tmdbClient";
 import { todayIso } from "../utils/reminders";
+import {
+  getSearchHistory,
+  addSearchHistory,
+  removeSearchHistoryItem,
+  clearSearchHistory,
+  getRecentClickedTitles,
+  recordRecentClickedTitle,
+  clearRecentClickedTitles,
+  getSavedFilterPresets,
+  saveFilterPreset,
+  deleteFilterPreset,
+  parseSmartQuery,
+  getDidYouMeanSuggestions,
+  filterForKidsProfile,
+  getSpeechRecognitionCtor,
+} from "../utils/searchEngine";
 import "./SearchPage.css";
 import "../styles/feature-search.css";
+
+const TRENDING_SEARCH_CHIPS = [
+  "Interstellar",
+  "Breaking Bad",
+  "Your Name",
+  "3 Idiots",
+  "hindi thriller 2020+",
+  "90s cozy comedy",
+  "anime:naruto",
+  "tt0816692",
+];
 
 /* ---------- Advanced filters (browse via TMDB discover, or refine text-search results) ---------- */
 const MOVIE_GENRE_OPTIONS = [
@@ -268,6 +310,15 @@ export default function SearchPage() {
 
   const [searchResults, setSearchResults] = useState([]);
   const [actorResults, setActorResults] = useState([]);
+  const [collectionResults, setCollectionResults] = useState([]);
+  const [keywordResults, setKeywordResults] = useState([]);
+  const [companyResults, setCompanyResults] = useState([]);
+  const [activeEntity, setActiveEntity] = useState(null); // { kind: "keyword" | "company", id, name }
+  const [searchRefreshTick, setSearchRefreshTick] = useState(0);
+  const [searchPage, setSearchPage] = useState(1);
+  const [searchTotalPages, setSearchTotalPages] = useState(1);
+  const [loadingMoreSearch, setLoadingMoreSearch] = useState(false);
+  const [didYouMean, setDidYouMean] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
 
@@ -275,11 +326,23 @@ export default function SearchPage() {
   const [isRefreshingRecs, setIsRefreshingRecs] = useState(false);
 
   const [localCatalogue, setLocalCatalogue] = useState([]);
+  const [searchHistory, setSearchHistory] = useState(() => getSearchHistory());
+  const [recentTitles, setRecentTitles] = useState(() => getRecentClickedTitles());
+  const [presets, setPresets] = useState(() => getSavedFilterPresets());
+  const [showSavePreset, setShowSavePreset] = useState(false);
+  const [presetName, setPresetName] = useState("");
+  const [isListening, setIsListening] = useState(false);
+
   const searchInputRef = useRef(null);
   const debounceTimerRef = useRef(null);
+  const searchAbortRef = useRef(null);
+  const recognitionRef = useRef(null);
 
   const { watchlist, toggleWatchlist } = useLibrary();
   const { preferences, activeProfile } = usePreferences();
+  const isKidsProfile = Boolean(activeProfile?.kids);
+  const speechSupported = useMemo(() => Boolean(getSpeechRecognitionCtor()), []);
+  const parsedQuery = useMemo(() => parseSmartQuery(query), [query]);
 
   // Stable wrapper so URL updates don't re-trigger effects (setSearchParams changes identity per URL)
   const setSearchParamsRef = useRef(setSearchParams);
@@ -474,52 +537,141 @@ export default function SearchPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [updateParams]);
 
-  // Execute Search (instant local match + debounced comprehensive TMDB search)
+  // Execute Search (instant local match + debounced smart TMDB/OMDB search + AbortController)
   useEffect(() => {
+    if (searchAbortRef.current) searchAbortRef.current.abort();
+
     const clean = query.trim();
     if (!clean) {
       setSearchResults([]);
       setActorResults([]);
+      setCollectionResults([]);
+      setKeywordResults([]);
+      setCompanyResults([]);
+      setActiveEntity(null);
+      setSearchPage(1);
+      setSearchTotalPages(1);
+      setDidYouMean([]);
       setIsSearching(false);
       setSearchError("");
       updateParams((params) => params.delete("q"));
-      return;
+      return undefined;
     }
 
+    setActiveEntity(null);
     updateParams((params) => params.set("q", clean));
 
-    // 1. Instant local matching
-    const qLower = clean.toLowerCase();
-    const immediateMatches = localCatalogue.filter((m) => {
-      const titleMatch = (m.title || "").toLowerCase().includes(qLower);
-      const genreMatch = (m.genres || [m.genre || ""]).some((g) =>
-        String(typeof g === "string" ? g : g?.name || "").toLowerCase().includes(qLower)
-      );
-      return titleMatch || genreMatch;
-    });
+    const parsed = parseSmartQuery(clean);
+    const effective = parsed.resolvedAlias || parsed.cleanQuery || clean;
+
+    // 1. Instant local matching (skip for pure natural-language or ID queries)
+    const qLower = effective.toLowerCase();
+    const immediateMatches = !parsed.directId && !parsed.hasNlFilters
+      ? localCatalogue.filter((m) => {
+          const titleMatch = (m.title || "").toLowerCase().includes(qLower);
+          const genreMatch = (m.genres || [m.genre || ""]).some((g) =>
+            String(typeof g === "string" ? g : g?.name || "").toLowerCase().includes(qLower)
+          );
+          return titleMatch || genreMatch;
+        })
+      : [];
 
     if (immediateMatches.length > 0) {
       setSearchResults(immediateMatches);
     }
 
-    // 2. Debounced multi-database TMDB/OMDB search
+    // 2. Debounced smart multi-database search with AbortController
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
     setIsSearching(true);
+    setDidYouMean([]);
+    setSearchPage(1);
+    setSearchTotalPages(1);
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
 
     debounceTimerRef.current = setTimeout(async () => {
       try {
-        const [results, people] = await Promise.all([
-          searchMovies(clean),
-          searchActors(clean),
+        // Direct IMDb ID
+        if (parsed.directId?.kind === "imdb") {
+          const found = await findByExternalId(parsed.directId.id, { signal: controller.signal });
+          if (controller.signal.aborted) return;
+          setSearchResults(found);
+          setActorResults([]);
+          setCollectionResults([]);
+          setKeywordResults([]);
+          setCompanyResults([]);
+          setSearchError(found.length === 0 ? `No title found for IMDb ID "${parsed.directId.id}".` : "");
+          setSearchHistory(addSearchHistory(clean));
+          return;
+        }
+
+        // Direct TMDB ID / URL
+        if (parsed.directId?.kind === "tmdb") {
+          setSearchResults([]);
+          setActorResults([]);
+          setCollectionResults([]);
+          setKeywordResults([]);
+          setCompanyResults([]);
+          setSearchError("");
+          return;
+        }
+
+        // Natural-language query like "90s cozy mystery under 2h": run TMDB discover directly!
+        if (parsed.hasNlFilters && parsed.nlFilters) {
+          const merged = { ...DEFAULT_FILTERS, ...parsed.nlFilters };
+          const req = buildDiscoverRequest(merged, preferences, activeProfile?.id || "");
+          const data = await tmdbList(req.path, req.params, {
+            isTv: req.isTv,
+            signal: controller.signal,
+          });
+          if (controller.signal.aborted) return;
+          setSearchResults(data.items || []);
+          setSearchPage(data.page || 1);
+          setSearchTotalPages(Math.min(data.totalPages || 1, 20));
+          setActorResults([]);
+          setCollectionResults([]);
+          setKeywordResults([]);
+          setCompanyResults([]);
+          setSearchError(data.items?.length ? "" : `No titles match "${clean}". Try broadening your prompt.`);
+          setSearchHistory(addSearchHistory(clean));
+          return;
+        }
+
+        const [moviePayload, people, collections, keywords, companies] = await Promise.all([
+          parsed.scope === "actor" || parsed.scope === "collection" || parsed.scope === "theme" || parsed.scope === "studio"
+            ? Promise.resolve({ items: [], page: 1, totalPages: 1 })
+            : searchMovies(effective, { signal: controller.signal, page: 1, includeMeta: true }),
+          parsed.scope === "collection" || parsed.scope === "theme" || parsed.scope === "studio"
+            ? Promise.resolve([])
+            : searchActors(effective, { signal: controller.signal }),
+          parsed.scope === "actor" || parsed.scope === "theme" || parsed.scope === "studio"
+            ? Promise.resolve([])
+            : searchCollections(effective, { signal: controller.signal }),
+          parsed.scope === "actor" || parsed.scope === "collection" || parsed.scope === "studio"
+            ? Promise.resolve([])
+            : searchKeywords(effective, { signal: controller.signal }),
+          parsed.scope === "actor" || parsed.scope === "collection" || parsed.scope === "theme"
+            ? Promise.resolve([])
+            : searchCompanies(effective, { signal: controller.signal }),
         ]);
+
+        if (controller.signal.aborted) return;
+
+        const results = moviePayload?.items || [];
+        setSearchPage(moviePayload?.page || 1);
+        setSearchTotalPages(Math.min(moviePayload?.totalPages || 1, 20));
         setActorResults(Array.isArray(people) ? people : []);
+        setCollectionResults(Array.isArray(collections) ? collections : []);
+        setKeywordResults(Array.isArray(keywords) ? keywords : []);
+        setCompanyResults(Array.isArray(companies) ? companies : []);
+
         if (Array.isArray(people)) {
           people.slice(0, 2).forEach((p) => {
             if (p?.id) prefetchActorById(p.id);
           });
         }
+
         if (Array.isArray(results) && results.length > 0) {
-          // Merge deduplicated by mediaType + id so TV and Movie sharing an ID never collide
           const seen = new Set();
           const merged = [];
           for (const item of [...results, ...immediateMatches]) {
@@ -531,29 +683,168 @@ export default function SearchPage() {
               merged.push(item);
             }
           }
-          setSearchResults(merged);
+          let scoped = merged;
+          if (parsed.scope === "movie") scoped = scoped.filter((m) => !(m.mediaType === "tv" || m.isTV));
+          else if (parsed.scope === "tv") scoped = scoped.filter((m) => Boolean(m.mediaType === "tv" || m.isTV));
+          else if (parsed.scope === "anime") scoped = scoped.filter((m) => matchesGenreLabel(m.genres || [m.genre], "Animation"));
+          else if (parsed.scope === "bollywood") {
+            scoped = scoped.filter((m) => String(m.originalLanguage || m.original_language || "").toLowerCase() === "hi");
+          }
+          setSearchResults(scoped);
           setSearchError("");
+          if (clean.length >= 2) setSearchHistory(addSearchHistory(clean));
         } else if (immediateMatches.length === 0) {
           setSearchResults([]);
-          setSearchError(`No exact matches for "${clean}". Browse our recommendations below.`);
+          const suggestions = getDidYouMeanSuggestions(effective, [...localCatalogue, ...recommendations], 4);
+          setDidYouMean(suggestions);
+          setSearchError(`No exact matches for "${clean}". Try one of the suggestions below.`);
         }
       } catch (err) {
+        if (err?.name === "AbortError") return;
         if (immediateMatches.length === 0) {
           setSearchError("Search service temporarily unreachable. Showing recommendations below.");
         }
       } finally {
-        setIsSearching(false);
+        if (!controller.signal.aborted) setIsSearching(false);
       }
     }, 280);
 
     return () => {
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      controller.abort();
     };
-  }, [query, localCatalogue, updateParams]);
+  }, [query, searchRefreshTick, localCatalogue, recommendations, preferences, activeProfile?.id, updateParams]);
 
-  // Filtered search results by type and genre
+  const loadMoreSearch = async () => {
+    if (loadingMoreSearch || searchPage >= searchTotalPages) return;
+    const nextPage = searchPage + 1;
+    setLoadingMoreSearch(true);
+    try {
+      let data = { items: [], page: nextPage, totalPages: searchTotalPages };
+      if (activeEntity?.kind === "keyword") {
+        data = await discoverByKeywordId(activeEntity.id, { page: nextPage });
+      } else if (activeEntity?.kind === "company") {
+        data = await discoverByCompanyId(activeEntity.id, { page: nextPage });
+      } else if (parsedQuery.hasNlFilters && parsedQuery.nlFilters) {
+        const merged = { ...DEFAULT_FILTERS, ...parsedQuery.nlFilters };
+        const req = buildDiscoverRequest(merged, preferences, activeProfile?.id || "");
+        data = await tmdbList(req.path, { ...req.params, page: nextPage }, { isTv: req.isTv });
+      } else {
+        const effective = parsedQuery.resolvedAlias || parsedQuery.cleanQuery || query.trim();
+        data = await searchMovies(effective, { page: nextPage, includeMeta: true });
+      }
+      setSearchResults((prev) => {
+        const seen = new Set(prev.map((m) => `${m.mediaType || (m.isTV ? "tv" : "movie")}:${m.id || m.tmdbId}`));
+        const additions = (data.items || []).filter((m) => {
+          const k = `${m.mediaType || (m.isTV ? "tv" : "movie")}:${m.id || m.tmdbId}`;
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+        return [...prev, ...additions];
+      });
+      setSearchPage(data.page || nextPage);
+      setSearchTotalPages(Math.min(data.totalPages || searchTotalPages, 20));
+    } finally {
+      setLoadingMoreSearch(false);
+    }
+  };
+
+  const handleSelectKeyword = async (kw) => {
+    setActiveEntity({ kind: "keyword", id: kw.id, name: kw.name });
+    setIsSearching(true);
+    setSearchError("");
+    try {
+      const data = await discoverByKeywordId(kw.id, { page: 1 });
+      setSearchResults(data.items || []);
+      setSearchPage(1);
+      setSearchTotalPages(Math.min(data.totalPages || 1, 20));
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSelectCompany = async (comp) => {
+    setActiveEntity({ kind: "company", id: comp.id, name: comp.name });
+    setIsSearching(true);
+    setSearchError("");
+    try {
+      const data = await discoverByCompanyId(comp.id, { page: 1 });
+      setSearchResults(data.items || []);
+      setSearchPage(1);
+      setSearchTotalPages(Math.min(data.totalPages || 1, 20));
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleToggleVoice = () => {
+    const SpeechRecognition = getSpeechRecognitionCtor();
+    if (!SpeechRecognition) return;
+    if (isListening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {}
+      setIsListening(false);
+      return;
+    }
+    try {
+      const rec = new SpeechRecognition();
+      rec.lang = "en-US";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onstart = () => setIsListening(true);
+      rec.onresult = (event) => {
+        const transcript = event?.results?.[0]?.[0]?.transcript || "";
+        if (transcript) {
+          setQuery(transcript);
+          setSearchHistory(addSearchHistory(transcript));
+        }
+      };
+      rec.onerror = () => setIsListening(false);
+      rec.onend = () => setIsListening(false);
+      recognitionRef.current = rec;
+      rec.start();
+    } catch {
+      setIsListening(false);
+    }
+  };
+
+  const handleApplyParsedFilters = () => {
+    if (!parsedQuery.nlFilters) return;
+    const next = { ...DEFAULT_FILTERS, ...parsedQuery.nlFilters };
+    setFilters(next);
+    setFiltersOpen(true);
+    setQuery("");
+    updateParams((params) => {
+      params.delete("q");
+      writeFiltersToParams(params, next);
+      params.set("filters", "1");
+    });
+  };
+
+  const handleSavePreset = (e) => {
+    e.preventDefault();
+    const label = presetName.trim();
+    if (!label) return;
+    setPresets(saveFilterPreset(label, filters));
+    setPresetName("");
+    setShowSavePreset(false);
+  };
+
+  const handleApplyPreset = (preset) => {
+    const next = { ...DEFAULT_FILTERS, ...preset.filters };
+    setFilters(next);
+    setQuery("");
+    updateParams((params) => {
+      params.delete("q");
+      writeFiltersToParams(params, next);
+    });
+  };
+
+  // Filtered search results by type, genre, advanced filters, and Kids profile safety
   const filteredSearchResults = useMemo(() => {
-    return searchResults.filter((m) => {
+    const base = searchResults.filter((m) => {
       const isTv = Boolean(m.mediaType === "tv" || m.isTV);
       if (activeType === "movie" && isTv) return false;
       if (activeType === "tv" && !isTv) return false;
@@ -564,11 +855,12 @@ export default function SearchPage() {
       }
       return matchesClientFilters(m, filters);
     });
-  }, [searchResults, activeType, activeGenre, filters]);
+    return filterForKidsProfile(base, isKidsProfile);
+  }, [searchResults, activeType, activeGenre, filters, isKidsProfile]);
 
-  // Filtered recommendations by type and genre
+  // Filtered recommendations by type, genre, and Kids profile safety
   const filteredRecommendations = useMemo(() => {
-    return recommendations.filter((m) => {
+    const base = recommendations.filter((m) => {
       const isTv = Boolean(m.mediaType === "tv" || m.isTV);
       if (activeType === "movie" && isTv) return false;
       if (activeType === "tv" && !isTv) return false;
@@ -576,9 +868,12 @@ export default function SearchPage() {
       if (activeGenre !== "All" && !matchesGenreLabel(m.genres || [m.genre], activeGenre)) return false;
       return true;
     });
-  }, [recommendations, activeType, activeGenre]);
+    return filterForKidsProfile(base, isKidsProfile);
+  }, [recommendations, activeType, activeGenre, isKidsProfile]);
 
   const handleSelectMovie = (movie) => {
+    setRecentTitles(recordRecentClickedTitle(movie));
+    if (query.trim()) setSearchHistory(addSearchHistory(query.trim()));
     const isTv = Boolean(movie.mediaType === "tv" || movie.isTV);
     navigate(`/movie/${movie.id}${isTv ? "?type=tv" : ""}`, {
       state: { movie, mediaType: isTv ? "tv" : "movie", isTV: isTv },
@@ -586,6 +881,8 @@ export default function SearchPage() {
   };
 
   const handlePlayMovie = (movie) => {
+    setRecentTitles(recordRecentClickedTitle(movie));
+    if (query.trim()) setSearchHistory(addSearchHistory(query.trim()));
     const isTv = Boolean(movie.mediaType === "tv" || movie.isTV);
     navigate(`/movie/${movie.id}?play=true${isTv ? "&type=tv&season=1&episode=1" : ""}`, {
       state: { movie, mediaType: isTv ? "tv" : "movie", isTV: isTv },
@@ -647,11 +944,31 @@ export default function SearchPage() {
                 className="search-main-input"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search movies, TV shows, cast, anime, genres..."
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && parsedQuery.directId?.kind === "tmdb") {
+                    e.preventDefault();
+                    navigate(
+                      `/movie/${parsedQuery.directId.id}${parsedQuery.directId.mediaType === "tv" ? "?type=tv" : ""}`
+                    );
+                  }
+                }}
+                placeholder="Search titles, cast, themes, tt-ID, or try '90s cozy mystery'..."
                 autoFocus
                 autoComplete="off"
                 spellCheck="false"
               />
+
+              {speechSupported && (
+                <button
+                  type="button"
+                  className={`cvsf-voice-btn ${isListening ? "is-listening" : ""}`}
+                  onClick={handleToggleVoice}
+                  aria-label={isListening ? "Stop voice search" : "Search by voice"}
+                  title={isListening ? "Listening... click to stop" : "Search by voice"}
+                >
+                  {isListening ? <MicOff size={17} /> : <Mic size={17} />}
+                </button>
+              )}
 
               {query ? (
                 <button
@@ -669,6 +986,102 @@ export default function SearchPage() {
                 </div>
               )}
             </div>
+
+            {/* Smart parsed intent banner (alias, scopes, natural language, direct ID) */}
+            {query.trim() && (parsedQuery.chips.length > 0 || parsedQuery.resolvedAlias || parsedQuery.directId?.kind === "tmdb") && (
+              <div className="cvsf-smart-bar">
+                <Sparkles size={13} />
+                {parsedQuery.resolvedAlias && (
+                  <span className="cvsf-smart-chip is-alias">
+                    Alias &rarr; <strong>{parsedQuery.resolvedAlias}</strong>
+                  </span>
+                )}
+                {parsedQuery.chips.map((chip) => (
+                  <span key={chip} className="cvsf-smart-chip">{chip}</span>
+                ))}
+                {parsedQuery.directId?.kind === "tmdb" && (
+                  <button
+                    type="button"
+                    className="cvsf-smart-action"
+                    onClick={() =>
+                      navigate(
+                        `/movie/${parsedQuery.directId.id}${parsedQuery.directId.mediaType === "tv" ? "?type=tv" : ""}`
+                      )
+                    }
+                  >
+                    Open title &rarr;
+                  </button>
+                )}
+                {parsedQuery.nlFilters && !parsedQuery.directId && (
+                  <button
+                    type="button"
+                    className="cvsf-smart-action"
+                    onClick={handleApplyParsedFilters}
+                  >
+                    Apply as filters
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Quick empty-state history & trending chips */}
+            {!query.trim() && (
+              <div className="cvsf-hero-chips-stack">
+                {searchHistory.length > 0 && (
+                  <div className="cvsf-chips-group">
+                    <span className="cvsf-chips-label">
+                      <History size={12} /> Recent
+                    </span>
+                    <div className="cvsf-chips-list">
+                      {searchHistory.map((item) => (
+                        <div key={item} className="cv-search-history-chip">
+                          <button
+                            type="button"
+                            className="cv-history-chip-text"
+                            onClick={() => setQuery(item)}
+                          >
+                            {item}
+                          </button>
+                          <button
+                            type="button"
+                            className="cv-history-chip-x"
+                            aria-label={`Remove ${item} from search history`}
+                            onClick={() => setSearchHistory(removeSearchHistoryItem(item))}
+                          >
+                            <X size={11} />
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        className="cvsf-clear-history-btn"
+                        onClick={() => setSearchHistory(clearSearchHistory())}
+                      >
+                        <Trash2 size={11} /> Clear all
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="cvsf-chips-group">
+                  <span className="cvsf-chips-label">
+                    <TrendingUp size={12} /> Try
+                  </span>
+                  <div className="cvsf-chips-list">
+                    {TRENDING_SEARCH_CHIPS.map((term) => (
+                      <button
+                        key={term}
+                        type="button"
+                        className="cv-trending-chip"
+                        onClick={() => setQuery(term)}
+                      >
+                        {term}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
@@ -906,6 +1319,16 @@ export default function SearchPage() {
                 {!filters.type && !hasTextQuery && activeFilterCount > 0 && (
                   <span className="cvsf-note">Browsing movies. Pick Series to browse shows.</span>
                 )}
+                {activeFilterCount > 0 && !showSavePreset && (
+                  <button
+                    type="button"
+                    className="cvf-btn cvf-btn-sm"
+                    onClick={() => setShowSavePreset(true)}
+                  >
+                    <Bookmark size={13} />
+                    Save preset
+                  </button>
+                )}
                 <button
                   type="button"
                   className="cvf-btn cvf-btn-ghost cvf-btn-sm"
@@ -917,6 +1340,62 @@ export default function SearchPage() {
                 </button>
               </div>
             </div>
+
+            {showSavePreset && (
+              <form className="cvsf-preset-form" onSubmit={handleSavePreset}>
+                <input
+                  type="text"
+                  className="cvf-input"
+                  value={presetName}
+                  onChange={(e) => setPresetName(e.target.value)}
+                  placeholder='Name this preset (e.g. "Hindi Thrillers 2020+")'
+                  maxLength={40}
+                  autoFocus
+                />
+                <button type="submit" className="cvf-btn cvf-btn-sm cvf-btn-primary" disabled={!presetName.trim()}>
+                  Save
+                </button>
+                <button
+                  type="button"
+                  className="cvf-btn cvf-btn-sm cvf-btn-ghost"
+                  onClick={() => {
+                    setShowSavePreset(false);
+                    setPresetName("");
+                  }}
+                >
+                  Cancel
+                </button>
+              </form>
+            )}
+
+            {presets.length > 0 && (
+              <div className="cvsf-presets-bar">
+                <span className="cvsf-chips-label">
+                  <Bookmark size={12} /> Saved presets
+                </span>
+                <div className="cvsf-chips-list">
+                  {presets.map((preset) => (
+                    <div key={preset.id} className="cv-search-history-chip is-preset">
+                      <button
+                        type="button"
+                        className="cv-history-chip-text"
+                        onClick={() => handleApplyPreset(preset)}
+                      >
+                        {preset.name}
+                      </button>
+                      <button
+                        type="button"
+                        className="cv-history-chip-x"
+                        aria-label={`Delete preset ${preset.name}`}
+                        onClick={() => setPresets(deleteFilterPreset(preset.id))}
+                      >
+                        <X size={11} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {hasTextQuery && activeFilterCount > 0 && (
               <p className="cvsf-hint" role="note">
@@ -1000,13 +1479,53 @@ export default function SearchPage() {
           </section>
         )}
 
+        {/* RECENTLY CLICKED TITLES (when empty) */}
+        {!query.trim() && !discoverActive && recentTitles.length > 0 && (
+          <section className="search-glass-panel cvsf-recent-section" aria-label="Recently opened titles">
+            <div className="search-section-header">
+              <div className="search-section-title-wrap">
+                <h2 className="search-section-title">Recently Opened</h2>
+                <span className="search-results-badge">{recentTitles.length} titles</span>
+              </div>
+              <button
+                type="button"
+                className="cvf-btn cvf-btn-ghost cvf-btn-sm"
+                onClick={() => setRecentTitles(clearRecentClickedTitles())}
+              >
+                <Trash2 size={13} /> Clear
+              </button>
+            </div>
+            <div className="search-movies-grid">
+              {filterForKidsProfile(recentTitles, isKidsProfile).slice(0, 6).map((movie) => (
+                <MovieCard
+                  key={`recent-${movie.mediaType}-${movie.id}`}
+                  movie={movie}
+                  onSelect={handleSelectMovie}
+                  onPlay={handlePlayMovie}
+                  isSaved={watchlist.some((s) => String(s.id || s.tmdbId) === String(movie.id || movie.tmdbId))}
+                  onToggleWatchlist={toggleWatchlist}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* SEARCH RESULTS SECTION (If Query is Active) */}
         {query.trim().length > 0 && (
           <section className="search-glass-panel search-results-section">
             <div className="search-section-header">
               <div className="search-section-title-wrap">
                 <h2 className="search-section-title">
-                  Results for <span className="highlight-query">“{query.trim()}”</span>
+                  {activeEntity ? (
+                    <>
+                      {activeEntity.kind === "keyword" ? "Theme" : "Studio"}:{" "}
+                      <span className="highlight-query">&ldquo;{activeEntity.name}&rdquo;</span>
+                    </>
+                  ) : (
+                    <>
+                      Results for <span className="highlight-query">&ldquo;{query.trim()}&rdquo;</span>
+                    </>
+                  )}
                 </h2>
                 <span className="search-results-badge">
                   {isSearching ? (
@@ -1014,11 +1533,98 @@ export default function SearchPage() {
                       <RefreshCw size={12} className="spin-animate" /> Searching worldwide...
                     </span>
                   ) : (
-                    `${filteredSearchResults.length} ${filteredSearchResults.length === 1 ? "title" : "titles"} found`
+                    `${filteredSearchResults.length} ${filteredSearchResults.length === 1 ? "title" : "titles"} shown`
                   )}
                 </span>
               </div>
+              {activeEntity && (
+                <button
+                  type="button"
+                  className="cvf-btn cvf-btn-ghost cvf-btn-sm"
+                  onClick={() => {
+                    setActiveEntity(null);
+                    setSearchRefreshTick((t) => t + 1);
+                  }}
+                >
+                  <X size={14} /> Reset {activeEntity.kind}
+                </button>
+              )}
             </div>
+
+            {/* Collections / Franchises */}
+            {collectionResults.length > 0 && !activeEntity && (
+              <div className="search-actors-block">
+                <h3 className="search-actors-heading">
+                  <Layers size={15} />
+                  <span>Franchises &amp; Collections</span>
+                </h3>
+                <div className="search-actors-row">
+                  {collectionResults.map((col) => (
+                    <button
+                      key={`col-${col.id}`}
+                      type="button"
+                      className="search-actor-pill glass-card"
+                      onClick={() => navigate(`/collection/${col.id}`)}
+                    >
+                      {col.poster ? (
+                        <img src={col.poster} alt={col.name} className="search-actor-avatar is-poster" loading="lazy" />
+                      ) : (
+                        <Layers size={18} />
+                      )}
+                      <div className="search-actor-meta">
+                        <span className="search-actor-name">{col.name}</span>
+                        <span className="search-actor-dept">Collection · Watch order</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Themes / Keywords & Studios / Companies */}
+            {(keywordResults.length > 0 || companyResults.length > 0) && (
+              <div className="cvsf-entity-row">
+                {keywordResults.length > 0 && (
+                  <div className="cvsf-entity-group">
+                    <span className="cvsf-chips-label">
+                      <Tag size={12} /> Themes
+                    </span>
+                    <div className="cvsf-chips-list">
+                      {keywordResults.map((kw) => (
+                        <button
+                          key={`kw-${kw.id}`}
+                          type="button"
+                          className={`cv-trending-chip ${activeEntity?.kind === "keyword" && activeEntity.id === kw.id ? "is-selected" : ""}`}
+                          onClick={() => handleSelectKeyword(kw)}
+                        >
+                          {kw.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {companyResults.length > 0 && (
+                  <div className="cvsf-entity-group">
+                    <span className="cvsf-chips-label">
+                      <Building2 size={12} /> Studios
+                    </span>
+                    <div className="cvsf-chips-list">
+                      {companyResults.map((comp) => (
+                        <button
+                          key={`comp-${comp.id}`}
+                          type="button"
+                          className={`cv-trending-chip ${activeEntity?.kind === "company" && activeEntity.id === comp.id ? "is-selected" : ""}`}
+                          onClick={() => handleSelectCompany(comp)}
+                        >
+                          {comp.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {actorResults.length > 0 && (
               <div className="search-actors-block">
@@ -1063,23 +1669,55 @@ export default function SearchPage() {
             )}
 
             {filteredSearchResults.length > 0 ? (
-              <div className="search-movies-grid">
-                {filteredSearchResults.map((movie) => (
-                  <MovieCard
-                    key={`res-${movie.id || movie.tmdbId}`}
-                    movie={movie}
-                    onSelect={handleSelectMovie}
-                    onPlay={handlePlayMovie}
-                    isSaved={watchlist.some((s) => String(s.id || s.tmdbId) === String(movie.id || movie.tmdbId))}
-                    onToggleWatchlist={toggleWatchlist}
-                  />
-                ))}
-              </div>
+              <>
+                <div className="search-movies-grid">
+                  {filteredSearchResults.map((movie) => (
+                    <MovieCard
+                      key={`res-${movie.mediaType || (movie.isTV ? "tv" : "movie")}-${movie.id || movie.tmdbId}`}
+                      movie={movie}
+                      onSelect={handleSelectMovie}
+                      onPlay={handlePlayMovie}
+                      isSaved={watchlist.some((s) => String(s.id || s.tmdbId) === String(movie.id || movie.tmdbId))}
+                      onToggleWatchlist={toggleWatchlist}
+                    />
+                  ))}
+                </div>
+                {searchPage < searchTotalPages && (
+                  <div className="cvsf-load-more">
+                    <button
+                      type="button"
+                      className="cvf-btn"
+                      onClick={loadMoreSearch}
+                      disabled={loadingMoreSearch}
+                    >
+                      {loadingMoreSearch ? <RefreshCw size={14} className="spin-animate" /> : null}
+                      {loadingMoreSearch ? "Loading more..." : `Load more results (page ${searchPage + 1} of ${searchTotalPages})`}
+                    </button>
+                  </div>
+                )}
+              </>
             ) : !isSearching ? (
               <div className="search-empty-card glass-panel">
                 <Film size={40} className="empty-icon" />
                 <h3>No exact titles found</h3>
                 <p>{searchError || `We couldn't find a title matching "${query}". Try a different spelling or explore our fresh recommendations below.`}</p>
+                {didYouMean.length > 0 && (
+                  <div className="cvsf-dym-wrap">
+                    <span className="cvsf-chips-label">Did you mean:</span>
+                    <div className="cvsf-chips-list">
+                      {didYouMean.map((title) => (
+                        <button
+                          key={title}
+                          type="button"
+                          className="cv-trending-chip is-selected"
+                          onClick={() => setQuery(title)}
+                        >
+                          {title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <button
                   type="button"
                   className="search-reset-btn"

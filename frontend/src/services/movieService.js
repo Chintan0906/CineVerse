@@ -2,6 +2,7 @@ import { movies as fallbackMovies } from "../data/movies";
 import { getOttProviderBySlug } from "../data/ottProviders";
 import { getCuratedPlaylistBySlug } from "../data/curatedPlaylists";
 import { scoreAndRankCandidates } from "../utils/recommendationEngine";
+import { fuzzyRankTitles, resolveTitleAlias } from "../utils/searchEngine";
 
 const isLocalhost =
   typeof window !== "undefined" &&
@@ -182,7 +183,11 @@ export function getFallbackSimilar(excludeId, genreList = []) {
 
 function readCatalogueCache() {
   try {
-    const raw = sessionStorage.getItem("cineverse_catalogue_cache") || localStorage.getItem("cineverse_catalogue_cache");
+    const raw =
+      sessionStorage.getItem("cineverse_catalogue_cache_v2") ||
+      localStorage.getItem("cineverse_catalogue_cache_v2") ||
+      sessionStorage.getItem("cineverse_catalogue_cache") ||
+      localStorage.getItem("cineverse_catalogue_cache");
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.movies) && parsed.movies.length > 0) {
@@ -867,29 +872,61 @@ export async function getTVSeasonEpisodes(id, seasonNumber) {
   return task;
 }
 
-export async function searchMovies(query) {
+const searchQueryCache = new Map();
+const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
+
+function readSearchCache(key) {
+  const entry = searchQueryCache.get(key);
+  if (entry && Date.now() - entry.ts < SEARCH_CACHE_TTL_MS) return entry.data;
+  if (entry) searchQueryCache.delete(key);
+  return null;
+}
+
+function writeSearchCache(key, data) {
+  searchQueryCache.set(key, { ts: Date.now(), data });
+  if (searchQueryCache.size > 120) {
+    searchQueryCache.delete(searchQueryCache.keys().next().value);
+  }
+}
+
+export async function searchMovies(query, options = {}) {
   const cleanQuery = String(query || "").trim();
-  if (!cleanQuery) return [];
+  const { signal, page = 1, includeMeta = false } = options || {};
+  const returnVal = (items, meta = {}) =>
+    includeMeta
+      ? {
+          items,
+          page: meta.page || page,
+          totalPages: meta.totalPages || 1,
+          totalResults: meta.totalResults ?? items.length,
+        }
+      : items;
 
-  // 1. Try backend API first (short 2.5s timeout)
-  try {
-    const response = await fetchWithTimeout(
-      `${API_BASE_URL}/movies/search?q=${encodeURIComponent(cleanQuery)}`,
-      {},
-      2500
-    );
-    if (response.ok) {
-      const result = await response.json();
-      if (Array.isArray(result.data) && result.data.length > 0) {
-        return result.data;
-      }
-    }
-  } catch (_) {}
+  if (!cleanQuery) return returnVal([]);
 
-  // 2. Multi-search via secure server TMDB proxy (server attaches API key)
+  const alias = resolveTitleAlias(cleanQuery);
+  const effectiveQuery = alias || cleanQuery;
+  const cacheKey = `movies:${effectiveQuery.toLowerCase()}:p${page}`;
+  const cachedHit = readSearchCache(cacheKey);
+  if (cachedHit) return returnVal(cachedHit.items, cachedHit);
+
+  // Merge external signal with timeout
+  const runFetch = (url, timeoutMs) => {
+    if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const onAbort = () => controller.abort();
+    if (signal) signal.addEventListener("abort", onAbort, { once: true });
+    return fetch(url, { signal: controller.signal }).finally(() => {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener("abort", onAbort);
+    });
+  };
+
+  // 1. Multi-search via secure server TMDB proxy (supports pagination + total_pages)
   try {
-    const url = `${TMDB_PROXY_URL}/search/multi?query=${encodeURIComponent(cleanQuery)}&include_adult=false`;
-    const res = await fetchWithTimeout(url, {}, 4000);
+    const url = `${TMDB_PROXY_URL}/search/multi?query=${encodeURIComponent(effectiveQuery)}&include_adult=false&page=${page}`;
+    const res = await runFetch(url, 6500);
     if (res.ok) {
       const data = await res.json();
       const results = [];
@@ -917,19 +954,230 @@ export async function searchMovies(query) {
         }
       }
 
-      if (results.length > 0) return results;
+      if (results.length > 0) {
+        const ranked = fuzzyRankTitles(results, effectiveQuery);
+        const payload = {
+          items: ranked,
+          page: Number(data.page) || page,
+          totalPages: Number(data.total_pages) || 1,
+          totalResults: Number(data.total_results) || ranked.length,
+        };
+        writeSearchCache(cacheKey, payload);
+        return returnVal(ranked, payload);
+      }
     }
-  } catch (_) {}
+  } catch (err) {
+    if (err?.name === "AbortError" && signal?.aborted) {
+      return returnVal([]);
+    }
+  }
 
-  // 4. Fallback to local catalogue cache + bundled fallbackMovies
+  // 2. Try backend /movies/search fallback (only for page 1)
+  if (page === 1) {
+    try {
+      const response = await runFetch(
+        `${API_BASE_URL}/movies/search?q=${encodeURIComponent(effectiveQuery)}`,
+        6000
+      );
+      if (response.ok) {
+        const result = await response.json();
+        if (Array.isArray(result.data) && result.data.length > 0) {
+          const ranked = fuzzyRankTitles(result.data, effectiveQuery);
+          const payload = {
+            items: ranked,
+            page: 1,
+            totalPages: 1,
+            totalResults: ranked.length,
+          };
+          writeSearchCache(cacheKey, payload);
+          return returnVal(ranked, payload);
+        }
+      }
+    } catch (err) {
+      if (err?.name === "AbortError" && signal?.aborted) {
+        return returnVal([]);
+      }
+    }
+  }
+
+  // 3. Fallback to local catalogue cache (v2/v1) + fuzzy match
   const cached = readCatalogueCache();
   const list = (cached?.movies && cached.movies.length > 0) ? cached.movies : fallbackMovies;
-  const q = cleanQuery.toLowerCase();
-  return list.filter((m) =>
+  const q = effectiveQuery.toLowerCase();
+  const filtered = list.filter((m) =>
     (m.title || m.name || "").toLowerCase().includes(q) ||
     (m.overview || m.description || "").toLowerCase().includes(q) ||
     (Array.isArray(m.genres) ? m.genres : [m.genre]).some((g) => String(g || "").toLowerCase().includes(q))
   );
+  return returnVal(fuzzyRankTitles(filtered, effectiveQuery), { page: 1, totalPages: 1 });
+}
+
+export async function searchCollections(query, options = {}) {
+  const clean = String(query || "").trim();
+  if (clean.length < 2) return [];
+  const { signal } = options || {};
+  const cacheKey = `col:${clean.toLowerCase()}`;
+  const hit = readSearchCache(cacheKey);
+  if (hit) return hit;
+
+  try {
+    const res = await fetchWithTimeout(
+      `${TMDB_PROXY_URL}/search/collection?query=${encodeURIComponent(clean)}&include_adult=false`,
+      signal ? { signal } : {},
+      5500
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const list = (data.results || [])
+      .filter((c) => c && c.id && c.name)
+      .slice(0, 6)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        poster: c.poster_path ? `${TMDB_IMAGE_BASE}/w342${c.poster_path}` : "",
+        backdrop: c.backdrop_path ? `${TMDB_IMAGE_BASE}/w780${c.backdrop_path}` : "",
+      }));
+    writeSearchCache(cacheKey, list);
+    return list;
+  } catch {
+    return [];
+  }
+}
+
+export async function searchKeywords(query, options = {}) {
+  const clean = String(query || "").trim();
+  if (clean.length < 3) return [];
+  const { signal } = options || {};
+  const cacheKey = `kw:${clean.toLowerCase()}`;
+  const hit = readSearchCache(cacheKey);
+  if (hit) return hit;
+
+  try {
+    const res = await fetchWithTimeout(
+      `${TMDB_PROXY_URL}/search/keyword?query=${encodeURIComponent(clean)}`,
+      signal ? { signal } : {},
+      5000
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const list = (data.results || [])
+      .filter((k) => k && k.id && k.name)
+      .slice(0, 10)
+      .map((k) => ({ id: k.id, name: k.name }));
+    writeSearchCache(cacheKey, list);
+    return list;
+  } catch {
+    return [];
+  }
+}
+
+export async function searchCompanies(query, options = {}) {
+  const clean = String(query || "").trim();
+  if (clean.length < 2) return [];
+  const { signal } = options || {};
+  const cacheKey = `comp:${clean.toLowerCase()}`;
+  const hit = readSearchCache(cacheKey);
+  if (hit) return hit;
+
+  try {
+    const res = await fetchWithTimeout(
+      `${TMDB_PROXY_URL}/search/company?query=${encodeURIComponent(clean)}`,
+      signal ? { signal } : {},
+      5000
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const list = (data.results || [])
+      .filter((c) => c && c.id && c.name)
+      .slice(0, 6)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        logo: c.logo_path ? `${TMDB_IMAGE_BASE}/w185${c.logo_path}` : "",
+      }));
+    writeSearchCache(cacheKey, list);
+    return list;
+  } catch {
+    return [];
+  }
+}
+
+export async function findByExternalId(imdbId, options = {}) {
+  const clean = String(imdbId || "").trim().toLowerCase();
+  if (!/^tt\d{5,10}$/.test(clean)) return [];
+  const { signal } = options || {};
+  try {
+    const res = await fetchWithTimeout(
+      `${TMDB_PROXY_URL}/find/${encodeURIComponent(clean)}?external_source=imdb_id`,
+      signal ? { signal } : {},
+      6000
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const movies = (data.movie_results || []).map((m) => normalizeTMDBMovie(m, false));
+    const shows = (data.tv_results || []).map((t) => normalizeTMDBMovie(t, true));
+    return [...movies, ...shows].filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export async function discoverByKeywordId(keywordId, options = {}) {
+  const { signal, page = 1 } = options || {};
+  try {
+    const [mRes, tRes] = await Promise.all([
+      fetchWithTimeout(
+        `${TMDB_PROXY_URL}/discover/movie?with_keywords=${encodeURIComponent(keywordId)}&sort_by=popularity.desc&vote_count.gte=15&page=${page}`,
+        signal ? { signal } : {},
+        6000
+      )
+        .then((r) => (r.ok ? r.json() : { results: [] }))
+        .catch(() => ({ results: [] })),
+      fetchWithTimeout(
+        `${TMDB_PROXY_URL}/discover/tv?with_keywords=${encodeURIComponent(keywordId)}&sort_by=popularity.desc&vote_count.gte=10&page=${page}`,
+        signal ? { signal } : {},
+        6000
+      )
+        .then((r) => (r.ok ? r.json() : { results: [] }))
+        .catch(() => ({ results: [] })),
+    ]);
+    const items = dedupeTypedTitles([
+      ...(mRes.results || []).filter((m) => m?.poster_path).map((m) => normalizeTMDBMovie(m, false)),
+      ...(tRes.results || []).filter((t) => t?.poster_path).map((t) => normalizeTMDBMovie(t, true)),
+    ]);
+    items.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+    return {
+      items,
+      page,
+      totalPages: Math.max(Number(mRes.total_pages) || 1, Number(tRes.total_pages) || 1),
+    };
+  } catch {
+    return { items: [], page: 1, totalPages: 1 };
+  }
+}
+
+export async function discoverByCompanyId(companyId, options = {}) {
+  const { signal, page = 1 } = options || {};
+  try {
+    const res = await fetchWithTimeout(
+      `${TMDB_PROXY_URL}/discover/movie?with_companies=${encodeURIComponent(companyId)}&sort_by=popularity.desc&vote_count.gte=20&page=${page}`,
+      signal ? { signal } : {},
+      6000
+    );
+    if (!res.ok) return { items: [], page: 1, totalPages: 1 };
+    const data = await res.json();
+    const items = (data.results || [])
+      .filter((m) => m?.poster_path)
+      .map((m) => normalizeTMDBMovie(m, false))
+      .filter(Boolean);
+    return {
+      items,
+      page: Number(data.page) || page,
+      totalPages: Number(data.total_pages) || 1,
+    };
+  } catch {
+    return { items: [], page: 1, totalPages: 1 };
+  }
 }
 
 export async function getMoviesByGenre(genre) {
@@ -1410,17 +1658,21 @@ export async function getBollywoodCatalog() {
   return catalog;
 }
 
-export async function searchActors(query) {
+export async function searchActors(query, options = {}) {
   const cleanQuery = String(query || "").trim();
   if (!cleanQuery) return [];
+  const { signal } = options || {};
+  const cacheKey = `actors:${cleanQuery.toLowerCase()}`;
+  const hit = readSearchCache(cacheKey);
+  if (hit) return hit;
 
   try {
     const url = `${TMDB_PROXY_URL}/search/person?query=${encodeURIComponent(cleanQuery)}&include_adult=false`;
-    const res = await fetchWithTimeout(url, {}, 5000);
+    const res = await fetchWithTimeout(url, signal ? { signal } : {}, 5500);
     if (!res.ok) return [];
     const data = await res.json();
 
-    return (data.results || [])
+    const list = (data.results || [])
       .filter((p) => p && p.id && p.name)
       .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
       .slice(0, 10)
@@ -1437,6 +1689,8 @@ export async function searchActors(query) {
           .slice(0, 3),
         popularity: person.popularity || 0,
       }));
+    writeSearchCache(cacheKey, list);
+    return list;
   } catch (_) {
     return [];
   }
