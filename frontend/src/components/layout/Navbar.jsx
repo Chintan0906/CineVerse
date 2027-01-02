@@ -17,6 +17,7 @@ import {
   Tv,
   Heart,
   Flame,
+  Radio,
   Baby,
   BarChart3,
   CalendarDays,
@@ -53,6 +54,8 @@ function Navbar({ onSearch, onWatchlist, onHistory, onHome, onDiscover, onTrendi
       ? "Anime"
       : location.pathname === "/bollywood"
       ? "Bollywood"
+      : location.pathname === "/news"
+      ? "News"
       : location.pathname === "/following"
       ? "Actors"
       : "Home"
@@ -85,10 +88,11 @@ function Navbar({ onSearch, onWatchlist, onHistory, onHome, onDiscover, onTrendi
   useEffect(() => {
     if (location.pathname === "/anime") setActiveLink("Anime");
     else if (location.pathname === "/bollywood") setActiveLink("Bollywood");
+    else if (location.pathname === "/news") setActiveLink("News");
     else if (location.pathname === "/following") setActiveLink("Actors");
     else if (location.pathname === "/") {
       setActiveLink((prev) =>
-        prev === "Anime" || prev === "Bollywood" || prev === "Actors" ? "Home" : prev
+        prev === "Anime" || prev === "Bollywood" || prev === "News" || prev === "Actors" ? "Home" : prev
       );
     }
   }, [location.pathname]);
@@ -144,6 +148,11 @@ function Navbar({ onSearch, onWatchlist, onHistory, onHome, onDiscover, onTrendi
       icon: Flame,
     },
     {
+      name: "News",
+      href: "/news",
+      icon: Radio,
+    },
+    {
       name: "Actors",
       href: "/following",
       icon: Heart,
@@ -161,6 +170,11 @@ function Navbar({ onSearch, onWatchlist, onHistory, onHome, onDiscover, onTrendi
 
     if (name === "Bollywood") {
       navigate("/bollywood");
+      return;
+    }
+
+    if (name === "News") {
+      navigate("/news");
       return;
     }
 

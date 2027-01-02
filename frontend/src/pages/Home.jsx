@@ -37,6 +37,7 @@ import { useToast } from "../context/ToastContext";
 import { OTT_PROVIDERS, getOttLogoUrl } from "../data/ottProviders";
 import { SPORTS_HUBS } from "../data/sportsHubs";
 import { CURATED_PLAYLISTS } from "../data/curatedPlaylists";
+import { NEWS_COUNTRIES, LIVE_NEWS_CHANNELS } from "../data/liveNewsChannels";
 import { getLatestF1Session, getF1SessionWeather } from "../services/f1Service";
 import {
   searchMovies,
@@ -1860,6 +1861,48 @@ function getCleanMovieSynopsis(movie, genres = []) {
                         <div className="ott-platform-meta">
                           <span className="ott-platform-name">{sport.name}</span>
                           <span className="ott-platform-tagline">{liveTagline}</span>
+                        </div>
+                        <ChevronRight size={18} className="ott-platform-arrow" aria-hidden="true" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Live News Channels */}
+              <section className="movie-section ott-showcase-section" id="live-news" aria-label="Live News Channels">
+                <div className="movie-section-header">
+                  <div className="movie-section-heading">
+                    <div>
+                      <h2 className="movie-section-title">Live News Channels</h2>
+                      <p className="movie-section-subtitle">
+                        Choose your country to watch 24/7 official Indian &amp; international YouTube news live
+                      </p>
+                    </div>
+                    <span className="movie-section-count">{LIVE_NEWS_CHANNELS.length} channels</span>
+                  </div>
+                </div>
+
+                <div className="ott-platforms-grid">
+                  {NEWS_COUNTRIES.slice(0, 8).map((country) => {
+                    const count = LIVE_NEWS_CHANNELS.filter((c) => c.country === country.code).length;
+                    return (
+                      <button
+                        key={country.code}
+                        type="button"
+                        className="ott-platform-card sports-hub-card"
+                        style={{ "--ott-accent": country.accent }}
+                        onClick={() => navigate(`/news?country=${country.code}`)}
+                        aria-label={`Watch live ${country.name} news channels`}
+                      >
+                        <div className="ott-platform-logo sports-hub-badge" aria-hidden="true">
+                          <span>{country.code}</span>
+                        </div>
+                        <div className="ott-platform-meta">
+                          <span className="ott-platform-name">{country.name}</span>
+                          <span className="ott-platform-tagline">
+                            {count} live {count === 1 ? "channel" : "channels"} · {country.tagline}
+                          </span>
                         </div>
                         <ChevronRight size={18} className="ott-platform-arrow" aria-hidden="true" />
                       </button>
