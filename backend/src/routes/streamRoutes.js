@@ -184,4 +184,109 @@ router.get("/anikoto", async (req, res) => {
   }
 });
 
+/**
+ * GET /api/stream/news-live?handle=@aajtak&channelId=UC...
+ * Resolves a YouTube news channel's CURRENT live videoId so the iframe
+ * embeds https://www.youtube.com/embed/<videoId> (since YouTube's legacy
+ * /embed/live_stream?channel=... endpoint often shows "Video unavailable").
+ */
+const newsLiveCache = new Map();
+const NEWS_LIVE_CACHE_TTL = 10 * 60 * 1000;
+
+async function resolveYoutubeLivePage(pageUrl) {
+  const upstream = await fetchWithTimeout(
+    pageUrl,
+    {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+        "Accept-Language": "en-US,en;q=0.9",
+      },
+      redirect: "follow",
+    },
+    7500
+  );
+  if (!upstream.ok) return null;
+  const html = await upstream.text();
+  const canonicalMatch = html.match(
+    /<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})"/
+  );
+  const ogMatch = html.match(
+    /property="og:url" content="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})"/
+  );
+  const videoId = canonicalMatch?.[1] || ogMatch?.[1] || "";
+  if (!videoId) return null;
+
+  const isLive = /"isLiveNow"\s*:\s*true/.test(html) || /"isLive"\s*:\s*true/.test(html);
+  const embedBlocked = /"playableInEmbed"\s*:\s*false/.test(html);
+
+  return {
+    videoId,
+    isLive,
+    embeddable: !embedBlocked,
+    embedUrl: `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1`,
+    watchUrl: `https://www.youtube.com/watch?v=${videoId}`,
+  };
+}
+
+router.get("/news-live", async (req, res) => {
+  const rawHandle = String(req.query.handle || "").trim();
+  const rawChannelId = String(req.query.channelId || "").trim();
+  const validHandle = /^@[a-zA-Z0-9._-]{2,60}$/.test(rawHandle) ? rawHandle : "";
+  const validChannelId = /^UC[a-zA-Z0-9_-]{22}$/.test(rawChannelId) ? rawChannelId : "";
+
+  if (!validHandle && !validChannelId) {
+    return res.status(400).json({
+      success: false,
+      message: "Valid YouTube handle or channelId is required.",
+    });
+  }
+
+  const cacheKey = validChannelId || validHandle.toLowerCase();
+  const forceRefresh = req.query.refresh === "1";
+  if (!forceRefresh) {
+    const cached = newsLiveCache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < NEWS_LIVE_CACHE_TTL) {
+      return res.json({ success: true, data: cached.data, cached: true });
+    }
+  }
+
+  const candidateUrls = [
+    validHandle ? `https://www.youtube.com/${validHandle}/live` : null,
+    validChannelId ? `https://www.youtube.com/channel/${validChannelId}/live` : null,
+  ].filter(Boolean);
+
+  try {
+    let resolved = null;
+    for (const url of candidateUrls) {
+      const attempt = await resolveYoutubeLivePage(url).catch(() => null);
+      if (attempt && attempt.videoId) {
+        resolved = attempt;
+        if (attempt.isLive) break;
+      }
+    }
+
+    if (!resolved) {
+      return res.status(404).json({
+        success: false,
+        message: "No active live stream found for this channel right now.",
+      });
+    }
+
+    newsLiveCache.set(cacheKey, { ts: Date.now(), data: resolved });
+    if (newsLiveCache.size > 100) {
+      const oldestKey = newsLiveCache.keys().next().value;
+      if (oldestKey) newsLiveCache.delete(oldestKey);
+    }
+
+    return res.json({ success: true, data: resolved });
+  } catch (error) {
+    console.error("News live resolver error:", error.message);
+    return res.status(error.name === "AbortError" ? 504 : 502).json({
+      success: false,
+      message: "Unable to resolve this live news channel right now.",
+    });
+  }
+});
+
 module.exports = router;
