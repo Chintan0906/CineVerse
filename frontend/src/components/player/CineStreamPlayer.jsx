@@ -981,6 +981,51 @@ const STREAM_SERVERS = [
         : `https://p.ultrashow.club/?tmdb_id=${tmdbId}&pub=bfalgchpm5e3`;
     },
   },
+  {
+    id: "1src",
+    name: "Server 68",
+    quality: "1080p HD Stream",
+    speed: "Cinegram · 1Src Embed",
+    badge: "1Src",
+    // 1Src server from Cinegram (cinegram.tv), observed via REA on its
+    // watch pages: Play loads cinegram.tv/ajax/cinemov.php?t=<tmdbId> which
+    // returns the 1src.org/embed iframe keyed directly by TMDB id. 1Src
+    // itself chains onward to YTHD and the VidSrc.sh player.
+    getUrl: (tmdbId, isTv, season, episode) => {
+      return isTv
+        ? `https://1src.org/embed/tv/${tmdbId}/${season || 1}/${episode || 1}`
+        : `https://1src.org/embed/movie/${tmdbId}`;
+    },
+  },
+  {
+    id: "stellarconductornexus",
+    name: "Server 69",
+    quality: "1080p HD Stream",
+    speed: "VidSrc Player · StellarConductorNexus Embed",
+    badge: "Stellar",
+    // StellarConductorNexus player observed via REA downstream of 1Src/YTHD
+    // on Cinegram: stellarconductornexus.com/embed/... is only served with a
+    // signed ?vs= token (a direct embed returns 404), minted by
+    // ythd.org/vs_src.php. The iframe therefore points at the backend
+    // /api/stream/stellar resolver, which fetches a fresh signed URL and
+    // redirects to it.
+    getUrl: (tmdbId, isTv, season, episode) => {
+      const isLocal =
+        typeof window !== "undefined" &&
+        (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+      const apiBase =
+        import.meta.env.VITE_API_BASE_URL ||
+        (isLocal ? "http://localhost:3000/api" : "/api");
+      const type = isTv ? "tv" : "movie";
+      const po =
+        typeof window !== "undefined" && window.location.origin
+          ? `&po=${encodeURIComponent(window.location.origin)}`
+          : "";
+      return isTv
+        ? `${apiBase}/stream/stellar?type=${type}&tmdb=${tmdbId}&season=${season || 1}&episode=${episode || 1}${po}`
+        : `${apiBase}/stream/stellar?type=${type}&tmdb=${tmdbId}${po}`;
+    },
+  },
 ];
 
 // Internal extraction providers available within Server FrameX (FrameX Multi-Tier Pipeline)
