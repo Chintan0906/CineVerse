@@ -12,18 +12,16 @@ import {
   RefreshCw,
   Maximize2,
   ExternalLink,
-  Loader2,
-  AlertCircle,
 } from "lucide-react";
 
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
-import { API_BASE_URL } from "../services/apiBase";
 import {
   NEWS_COUNTRIES,
   LIVE_NEWS_CHANNELS,
   getChannelsByCountry,
   getNewsCountry,
+  getNewsEmbedUrl,
   getNewsYoutubeUrl,
 } from "../data/liveNewsChannels";
 import "../styles/feature-news.css";
@@ -45,96 +43,7 @@ export default function LiveNewsPage() {
   const [channelPage, setChannelPage] = useState(0);
   const [lightsOff, setLightsOff] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const [resolvedStream, setResolvedStream] = useState({
-    status: "idle", // "idle" | "loading" | "ready" | "error"
-    videoId: "",
-    embedUrl: "",
-    watchUrl: "",
-    embeddable: true,
-    error: "",
-  });
   const screenBoxRef = useRef(null);
-
-  // Resolve active channel's real live YouTube videoId via backend proxy
-  useEffect(() => {
-    if (!activeChannel) {
-      setResolvedStream({
-        status: "idle",
-        videoId: "",
-        embedUrl: "",
-        watchUrl: "",
-        embeddable: true,
-        error: "",
-      });
-      return undefined;
-    }
-
-    const controller = new AbortController();
-    let cancelled = false;
-    setResolvedStream({
-      status: "loading",
-      videoId: "",
-      embedUrl: "",
-      watchUrl: getNewsYoutubeUrl(activeChannel),
-      embeddable: true,
-      error: "",
-    });
-
-    const params = new URLSearchParams({
-      handle: activeChannel.handle || "",
-      channelId: activeChannel.channelId || "",
-    });
-    if (reloadKey > 0) params.set("refresh", "1");
-
-    fetch(`${API_BASE_URL}/stream/news-live?${params.toString()}`, {
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok || !json?.success || !json?.data?.embedUrl) {
-          throw new Error(json?.message || "Live stream unavailable right now.");
-        }
-        return json.data;
-      })
-      .then((data) => {
-        if (cancelled) return;
-        if (data.embeddable === false) {
-          setResolvedStream({
-            status: "error",
-            videoId: data.videoId || "",
-            embedUrl: "",
-            watchUrl: data.watchUrl || getNewsYoutubeUrl(activeChannel),
-            embeddable: false,
-            error: `${activeChannel.name} blocks embedding outside YouTube. Click below to watch live on YouTube.`,
-          });
-          return;
-        }
-        setResolvedStream({
-          status: "ready",
-          videoId: data.videoId,
-          embedUrl: data.embedUrl,
-          watchUrl: data.watchUrl || getNewsYoutubeUrl(activeChannel),
-          embeddable: true,
-          error: "",
-        });
-      })
-      .catch((err) => {
-        if (cancelled || err?.name === "AbortError") return;
-        setResolvedStream({
-          status: "error",
-          videoId: "",
-          embedUrl: "",
-          watchUrl: getNewsYoutubeUrl(activeChannel),
-          embeddable: true,
-          error: err?.message || "Couldn't resolve the live stream right now.",
-        });
-      });
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [activeChannel, reloadKey]);
 
   useEffect(() => {
     document.title = "CineVerse | Live News Channels";
@@ -202,7 +111,7 @@ export default function LiveNewsPage() {
         (c) => c.id === channel.id
       );
       setChannelPage(idx >= 0 ? Math.floor(idx / CHANNELS_PER_PAGE) : 0);
-      setReloadKey(0);
+      setReloadKey((k) => k + 1);
     },
     [selectedCountry]
   );
@@ -429,49 +338,15 @@ export default function LiveNewsPage() {
                     ref={screenBoxRef}
                     className={`cine-screen-box ${drawerOpen ? "is-blurred" : ""}`}
                   >
-                    {resolvedStream.status === "ready" && resolvedStream.embedUrl ? (
-                      <iframe
-                        key={`${activeChannel.id}-${resolvedStream.videoId}-${reloadKey}`}
-                        className="cine-stream-iframe"
-                        src={resolvedStream.embedUrl}
-                        title={`${activeChannel.name} Live News`}
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-                        allowFullScreen
-                        referrerPolicy="strict-origin-when-cross-origin"
-                      />
-                    ) : resolvedStream.status === "error" ? (
-                      <div className="cine-resolver-state" role="status" aria-live="polite">
-                        <AlertCircle size={34} className="cine-resolver-icon is-error" aria-hidden="true" />
-                        <h3>{activeChannel.name} couldn&apos;t load in player</h3>
-                        <p>{resolvedStream.error}</p>
-                        <div className="cine-resolver-actions">
-                          <button
-                            type="button"
-                            className="cine-resolver-btn"
-                            onClick={() => setReloadKey((k) => k + 1)}
-                          >
-                            <RefreshCw size={14} aria-hidden="true" />
-                            <span>Retry</span>
-                          </button>
-                          <a
-                            href={resolvedStream.watchUrl || getNewsYoutubeUrl(activeChannel)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="cine-resolver-btn is-primary"
-                            style={{ textDecoration: "none" }}
-                          >
-                            <ExternalLink size={14} aria-hidden="true" />
-                            <span>Watch on YouTube</span>
-                          </a>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="cine-resolver-state" role="status" aria-live="polite">
-                        <Loader2 size={36} className="cv-spin-loader cine-resolver-spinner" aria-hidden="true" />
-                        <h3>Connecting to {activeChannel.name}…</h3>
-                        <p>Fetching active 24/7 YouTube live broadcast</p>
-                      </div>
-                    )}
+                    <iframe
+                      key={`${activeChannel.id}-${reloadKey}`}
+                      className="cine-stream-iframe"
+                      src={getNewsEmbedUrl(activeChannel)}
+                      title={`${activeChannel.name} Live News`}
+                      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                      allowFullScreen
+                      referrerPolicy="origin-when-cross-origin"
+                    />
                   </div>
 
                   {/* FIXED RIGHT-EDGE HANDLE (matches CineStream) */}

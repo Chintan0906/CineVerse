@@ -365,10 +365,7 @@ export function getNewsCountry(code) {
   return NEWS_COUNTRIES.find((c) => c.code === code) || null;
 }
 
-export function getNewsEmbedUrl(channel, resolvedVideoId = "") {
-  if (resolvedVideoId && /^[a-zA-Z0-9_-]{11}$/.test(resolvedVideoId)) {
-    return `https://www.youtube.com/embed/${resolvedVideoId}?autoplay=1&rel=0&modestbranding=1`;
-  }
+export function getNewsEmbedUrl(channel) {
   if (!channel?.channelId) return "";
   return `https://www.youtube.com/embed/live_stream?channel=${encodeURIComponent(channel.channelId)}&autoplay=1&rel=0`;
 }
